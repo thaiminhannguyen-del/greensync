@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(function(){var t;try{t=localStorage.getItem("gs-theme");var l=localStorage.getItem("gs-lang");if(l==="en")document.documentElement.lang="en"}catch(e){}document.documentElement.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
+<script defer src="/gs-prefs.js"></script>
 <title>GreenSync – Nhà kính xanh thông minh</title>
 <meta name="claude:search" content="Trang giới thiệu dự án GreenSync, nhà kính thông minh trồng bắp cải và rau cải cho cuộc thi khoa học kỹ thuật. Trang có ảnh minh họa nhà kính, các phần vấn đề, giải pháp, sơ đồ hoạt động, cảm biến, AI nhận diện bệnh lá, kết quả mô phỏng và nhóm thực hiện. Phong cách website nông nghiệp xanh trắng, chữ in hoa đậm.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -144,12 +146,20 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-bet
 @keyframes blink{50%{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.cam__scan,.cam__box,.cam__bar em{animation:none}}
 @media(max-width:900px){.cam{grid-template-columns:minmax(0,1fr)}}
+/* nút ngôn ngữ + sáng tối */
+.prefs{display:flex;gap:8px;margin-left:auto}.links+.prefs{margin-left:0}
+.gs-pref{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:40px;min-width:40px;padding:0 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:700 12.5px "DM Sans",sans-serif}
+.gs-pref svg{width:19px;height:19px}.gs-pref:hover{border-color:var(--g)}
+.gs-pref--lang span{padding:5px 7px;border-radius:999px;color:var(--mute)}.gs-pref--lang span.on{background:var(--g);color:#fff}
+@media(max-width:600px){.prefs{margin-left:auto;gap:6px}nav .wrap{gap:10px;flex-wrap:nowrap}nav .btn{margin-left:0;padding:0 14px;font-size:14px}.gs-pref--lang span{padding:4px 5px}}
+@media(max-width:480px){.logo{font-size:0;gap:0}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
  <a class="logo" href="#top" aria-label="GreenSync, về đầu trang"><img src="/icons/icon-192.png" alt="Logo GreenSync" width="36" height="36" style="border-radius:10px">GreenSync</a>
  <div class="links"><a href="#van-de">Vấn đề</a><a href="#giai-phap">Giải pháp</a><a href="#hoat-dong">Hoạt động</a><a href="#camera-ai">Camera AI</a><a href="#ket-qua">Kết quả</a><a href="#nhom">Nhóm</a></div>
+ <div class="prefs" data-gs-prefs></div>
  <a class="btn" href="/bang-dieu-khien#overview">Bảng điều khiển</a>
 </div></nav>
 

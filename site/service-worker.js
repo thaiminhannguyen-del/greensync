@@ -1,9 +1,9 @@
 /* GreenSync V2.1 PWA shell + Push inbox. No MQTT/camera requests cached. */
-const CACHE_NAME = 'greensync-static-gs1-history-20261209-v4-home';
+const CACHE_NAME = 'greensync-static-gs1-history-20261209-v5-i18n';
 const PUSH_LOG_CACHE = 'agrinova-push-log-v1';
 const APP_SHELL = [
   './history.css', './history.js',
-  './index.html', './styles.css', './v2.css', './weather-panel.css', './scripts.js', './ai-vision.js', './monitor-core.js', './monitor.js', './monitor.css', './v2-ui.js', './weather-panel.js', './gs3.css', './gs3.js',
+  './index.html', './styles.css', './v2.css', './weather-panel.css', './scripts.js', './ai-vision.js', './monitor-core.js', './monitor.js', './monitor.css', './v2-ui.js', './weather-panel.js', './gs3.css', './gs3.js', './gs-dark.css', './gs-prefs.js',
   './farm-config.js', './greensync-http.js', './greensync-status.js', './pwa.js', './push-config.js', './manifest.webmanifest',
   './favicon.ico', './logo.png', './icons/favicon-alert.png',
   './icons/icon-192.png', './icons/icon-512.png',
