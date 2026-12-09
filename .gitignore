@@ -1,0 +1,5 @@
+node_modules/
+__pycache__/
+.netlify/
+firmware/history_ca.der
+firmware/device_secrets.py
