@@ -1,5 +1,5 @@
 /* GreenSync V2.1 PWA shell + Push inbox. No MQTT/camera requests cached. */
-const CACHE_NAME = 'greensync-static-gs1-history-20261209-v3-gs3';
+const CACHE_NAME = 'greensync-static-gs1-history-20261209-v4-home';
 const PUSH_LOG_CACHE = 'agrinova-push-log-v1';
 const APP_SHELL = [
   './history.css', './history.js',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request)
       .then((response) => {
-        if (response.ok && (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/'))) {
+        if (response.ok && (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/bang-dieu-khien'))) {
           event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(HOME_URL, response.clone())));
         }
         return response;

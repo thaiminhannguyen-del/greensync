@@ -10,6 +10,18 @@
 [functions]
   node_bundler = "esbuild"
 
+# Trang chủ = trang giới thiệu; bảng điều khiển ở /bang-dieu-khien
+[[redirects]]
+  from = "/bang-dieu-khien"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/"
+  to = "/gioi-thieu.html"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/gioi-thieu"
   to = "/gioi-thieu.html"

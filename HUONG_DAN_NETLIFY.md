@@ -61,7 +61,7 @@ Sau khi thêm biến, bấm **Deploy** lại một lần.
 ## 5. Kiểm tra sau khi deploy
 
 - `https://TEN-SITE.netlify.app/api/health` → `{"ok":true,...}`
-- Trang chủ hiện bảng điều khiển mới; `/gioi-thieu` là trang giới thiệu.
+- Trang chủ `/` là trang giới thiệu; bấm **Bảng điều khiển** để vào `/bang-dieu-khien`.
 - Sau 2–3 phút YOLO UNO chạy: tab **Lịch sử** → Kết nối → thấy điểm dữ liệu.
 - Bấm thử đèn / bơm / quạt.
 
