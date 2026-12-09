@@ -10,7 +10,7 @@
  --v2-green:#008929;--v2-deep:#06150a;--v2-border:#dfe8e0;--v2-text:#06150a;--v2-muted:#4b5d50;--v2-bg:#f3f7f2;--v2-radius:18px;--v2-shadow:0 6px 22px rgba(6,21,10,.06);
 }
 body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Open Sans",Inter,system-ui,sans-serif}
-.gs3 h1,.gs3 h2,.gs3 h3,.gs3 h4,.gs3 .metric-card__body h2,.gs3 .primary-button,.gs3 .secondary-button,.gs3 .mode-switch button,.gs-tab,.gs-live b{font-family:"DM Sans","Open Sans",system-ui,sans-serif}
+.gs3 h1,.gs3 h2,.gs3 h3,.gs3 h4,.gs3 .metric-card__body h2,.gs3 .primary-button,.gs3 .secondary-button,.gs3 .mode-switch button,.gs-tab,.gs-live b{font-family:"Be Vietnam Pro","Open Sans",system-ui,sans-serif}
 .gs-skip{position:absolute;left:-999px;top:8px;z-index:200;background:var(--g-sun);color:#1b1400;padding:10px 16px;border-radius:999px;font-weight:700}
 .gs-skip:focus{left:12px}
 .gs3 :focus-visible{outline:3px solid var(--g-sun);outline-offset:2px}
@@ -20,10 +20,10 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
 .gs-top__bar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:10px clamp(14px,3vw,32px)}
 .gs-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;flex:none}
 .gs-brand img{width:40px;height:40px;border-radius:12px;background:#fff}
-.gs-brand strong{display:block;font:800 19px/1.1 "DM Sans",sans-serif}
+.gs-brand strong{display:block;font:800 19px/1.1 "Be Vietnam Pro",sans-serif}
 .gs-brand small{display:block;font-size:11.5px;color:var(--g-mint);font-weight:600}
 .gs-nav{display:flex;gap:4px;margin:0 auto;flex-wrap:nowrap}
-.gs-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:#bcd5c2;font:700 14.5px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap;transition:background .18s,color .18s}
+.gs-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:#bcd5c2;font:700 14.5px "Be Vietnam Pro",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap;transition:background .18s,color .18s}
 .gs-tab svg{width:19px;height:19px;flex:none}
 .gs-tab:hover{background:#ffffff14;color:#fff}
 .gs-tab.is-active{background:var(--g);color:#fff;box-shadow:inset 0 -3px 0 var(--g-sun)}
@@ -33,7 +33,7 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
 .gs3 .notification-trigger svg{width:20px;height:20px}
 .gs3 .notification-trigger:hover{background:#ffffff22}
 .gs3 .notification-badge{border-color:var(--g-deep)}
-.gs3 .gs-status .status-chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff10;color:#dcefe1;font:700 12px "DM Sans",sans-serif;white-space:nowrap}
+.gs3 .gs-status .status-chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff10;color:#dcefe1;font:700 12px "Be Vietnam Pro",sans-serif;white-space:nowrap}
 .gs3 .gs-status .status-chip svg{width:16px;height:16px;color:var(--g-mint)}
 
 /* ---------- Khung trang ---------- */
@@ -45,7 +45,7 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
 
 /* ---------- Banner mỗi trang ---------- */
 .gs-hero{position:relative;overflow:hidden;max-width:1320px;margin:18px auto 0;width:calc(100% - 2*clamp(14px,3vw,32px));border-radius:24px;padding:clamp(24px,3.4vw,40px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;align-items:center;color:#fff;background:linear-gradient(115deg,var(--g-deep) 0%,var(--g-deep2) 62%,#0f4d24 100%)}
-.gs-kick{margin:0 0 10px;color:var(--g-mint);font:700 13px "DM Sans",sans-serif}
+.gs-kick{margin:0 0 10px;color:var(--g-mint);font:700 13px "Be Vietnam Pro",sans-serif}
 .gs-hero h2{margin:0;font-size:clamp(30px,4.2vw,50px);line-height:1.04;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;text-wrap:balance}
 .gs-hero__copy p:last-child{margin:14px 0 0;color:#cfe3d4;max-width:52ch}
 .gs-hero__art{width:100%;max-width:420px;height:auto;justify-self:end;align-self:end;margin-bottom:calc(-1*clamp(24px,3.4vw,40px))}
@@ -64,7 +64,7 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
 /* ---------- Tiêu đề phần ---------- */
 .gs-section-title{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:-6px!important}
 .gs-section-title h3{margin:0;font-size:22px;font-weight:800}
-.gs-textlink{border:0;background:none;color:var(--g);font:700 14.5px "DM Sans",sans-serif;cursor:pointer;min-height:44px}
+.gs-textlink{border:0;background:none;color:var(--g);font:700 14.5px "Be Vietnam Pro",sans-serif;cursor:pointer;min-height:44px}
 .gs3 .v2-section-label h3{font-size:22px;font-weight:800}
 .gs3 .v2-eyebrow,.gs3 .panel__eyebrow{color:var(--g);font-weight:800;letter-spacing:.05em;font-size:11.5px}
 
@@ -185,7 +185,7 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
 .gs-gauge[data-level="alert"]{--c:#ff6b4a}
 .gs-gauge[data-level="none"]{--c:#ffffff40}
 .gs-gauge__val{text-align:center;padding:0 12%}
-.gs-gauge__val b{display:block;font:800 clamp(22px,2.6vw,32px)/1.05 "DM Sans",sans-serif;white-space:nowrap}
+.gs-gauge__val b{display:block;font:800 clamp(22px,2.6vw,32px)/1.05 "Be Vietnam Pro",sans-serif;white-space:nowrap}
 .gs-gauge__val span{display:block;font-size:12.5px;color:#a9c4b0;font-weight:600;margin-top:4px}
 .gs-gauge.gs-flash{animation:gs-pop .6s ease}
 .gs-chip i{width:8px;height:8px;border-radius:50%;background:#ffffff55;margin-right:4px}

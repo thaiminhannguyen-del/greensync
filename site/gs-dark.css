@@ -1,7 +1,7 @@
 /* GreenSync · nút ngôn ngữ, sáng/tối và giao diện tối cho bảng điều khiển.
    Nạp SAU gs3.css. Chỉ đổi màu, không đổi bố cục. */
 .gs-prefs{display:flex;gap:6px}
-.gs-pref{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:40px;min-width:40px;padding:0 5px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;cursor:pointer;font:700 12px "DM Sans",sans-serif}
+.gs-pref{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:40px;min-width:40px;padding:0 5px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;cursor:pointer;font:700 12px "Be Vietnam Pro",sans-serif}
 .gs-pref:hover{background:#ffffff22}.gs-pref svg{width:19px;height:19px}
 .gs-pref--lang span{padding:5px 7px;border-radius:999px;color:#bcd5c2}.gs-pref--lang span.on{background:var(--g-sun);color:#1b1400}
 @media(max-width:620px){.gs-brand strong{display:none}.gs-top__bar{gap:10px}.gs-status{gap:6px;margin-left:auto}.gs-pref{height:38px;min-width:38px}.gs-pref--lang span{padding:4px 5px}.gs3 .gs-status .status-chip--mqtt{max-width:112px;padding:0 9px}.gs3 .notification-trigger{width:38px;height:38px}}
