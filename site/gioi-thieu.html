@@ -117,12 +117,39 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-bet
 @media(max-width:900px){.prob,.two{grid-template-columns:minmax(0,1fr)}.leaves{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .flow{grid-template-columns:minmax(0,1fr);gap:22px}.step{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 18px;padding:0}.step h3{margin-top:4px}.step p{grid-column:2}.step:not(:last-child)::after{top:64px;bottom:-22px;left:31px;right:auto;border-top:0;border-left:2px dashed var(--g)}}
 @media(max-width:600px){.links{display:none}nav .btn{margin-left:auto}.leaves{grid-template-columns:minmax(0,1fr)}th,td{padding:10px 12px;font-size:14px}}
+/* camera AI */
+.cam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.cam__steps{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:14px;counter-reset:c}
+.cam__steps li{position:relative;padding:14px 16px 14px 60px;border-radius:16px;background:var(--card);border:1px solid var(--line);counter-increment:c}
+.cam__steps li::before{content:counter(c);position:absolute;left:14px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font:800 15px "DM Sans"}
+.cam__steps b{display:block;font-family:"DM Sans";font-size:17px}
+.cam__steps span{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+.cam__tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.cam__tags span{font-size:13.5px;font-weight:600;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--g) 12%,transparent);color:var(--g)}
+.cam__screen{margin:0;background:#06150a;border-radius:22px;overflow:hidden;box-shadow:0 24px 50px rgba(6,21,10,.25)}
+.cam__bar{display:flex;align-items:center;gap:6px;padding:10px 14px;background:#0f2516;color:#cfe3d4;font-size:13px}
+.cam__bar i{width:10px;height:10px;border-radius:50%;background:#2f4d38}
+.cam__bar span{margin-left:8px}.cam__bar em{margin-left:auto;font-style:normal;font-weight:800;color:#ff5a4a;animation:blink 1.4s steps(1) infinite}
+.cam__screen svg{display:block;width:100%;height:auto}
+.cam__scan{animation:scan 3s linear infinite}
+.cam__box{animation:dash 1.2s linear infinite}
+.cam__screen figcaption{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;align-items:center;padding:16px 18px;color:#fff}
+.cam__screen figcaption span{display:block;font-size:12.5px;color:#a9c4b0}
+.cam__screen figcaption b{font:800 22px "DM Sans";color:#f4b400}
+.cam__meter i{display:block;height:8px;border-radius:9px;background:#ffffff22;margin-top:6px;overflow:hidden}
+.cam__meter em{display:block;height:100%;background:#f4b400;border-radius:9px}
+.cam__screen figcaption p{grid-column:1/-1;margin:0;font-size:12.5px;color:#8fa996}
+@keyframes scan{from{transform:translateY(0)}to{transform:translateY(257px)}}
+@keyframes dash{to{stroke-dashoffset:-32}}
+@keyframes blink{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.cam__scan,.cam__box,.cam__bar em{animation:none}}
+@media(max-width:900px){.cam{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
  <a class="logo" href="#top" aria-label="GreenSync, về đầu trang"><img src="/icons/icon-192.png" alt="Logo GreenSync" width="36" height="36" style="border-radius:10px">GreenSync</a>
- <div class="links"><a href="#van-de">Vấn đề</a><a href="#giai-phap">Giải pháp</a><a href="#hoat-dong">Hoạt động</a><a href="#ai">AI</a><a href="#ket-qua">Kết quả</a><a href="#nhom">Nhóm</a></div>
+ <div class="links"><a href="#van-de">Vấn đề</a><a href="#giai-phap">Giải pháp</a><a href="#hoat-dong">Hoạt động</a><a href="#camera-ai">Camera AI</a><a href="#ket-qua">Kết quả</a><a href="#nhom">Nhóm</a></div>
  <a class="btn" href="/bang-dieu-khien#overview">Bảng điều khiển</a>
 </div></nav>
 
@@ -223,12 +250,46 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-bet
    <tr><td>Relay 3</td><td>Máy bơm nước</td><td><code>V6</code></td></tr>
    <tr><td>Relay 4</td><td>Quạt thông gió</td><td><code>V7</code></td></tr>
    <tr><td>Servo D12</td><td>Cửa nhà kính</td><td><code>V23</code></td></tr>
+   <tr><td>Camera AI (Wi‑Fi)</td><td>Chụp lá, nhận diện bệnh</td><td><code>IP</code></td></tr>
   </tbody></table>
  </div>
 </div></section>
 
+<section class="band soft" id="camera-ai"><div class="wrap cam">
+ <div class="cam__copy">
+  <div class="kick">Camera AI Vision</div>
+  <h2>Mắt điện tử canh luống cải suốt ngày đêm</h2>
+  <p class="lead">Camera Wi‑Fi đặt trong nhà kính truyền hình ảnh trực tiếp. Mô hình AI huấn luyện bằng Teachable Machine phân tích từng khung hình và báo ngay khi lá có dấu hiệu bệnh.</p>
+  <ol class="cam__steps">
+   <li><b>Quan sát</b><span>Camera phát video qua địa chỉ IP trong mạng nội bộ; xem trực tiếp từ bảng điều khiển.</span></li>
+   <li><b>Nhận diện</b><span>Trạm Camera AI (trình duyệt hoặc máy tính) chạy mô hình, chọn nhãn có độ tin cậy cao nhất.</span></li>
+   <li><b>Xác nhận</b><span>Chỉ coi là bệnh khi độ tin cậy trên 90% và giữ ổn định ít nhất 4 giây, tránh báo nhầm.</span></li>
+   <li><b>Cảnh báo</b><span>Gửi thông báo lên website, điện thoại, email hoặc Telegram. AI chỉ cảnh báo, không tự bật tắt thiết bị.</span></li>
+  </ol>
+  <div class="cam__tags"><span>Đổi mô hình bằng một đường link</span><span>Tự đặt tên nhãn tiếng Việt</span><span>Chọn nhãn nào cần cảnh báo</span></div>
+ </div>
+ <figure class="cam__screen" aria-label="Minh họa màn hình Camera AI đang nhận diện lá bắp cải">
+  <div class="cam__bar"><i></i><i></i><i></i><span>Camera AI · trực tiếp</span><em>LIVE</em></div>
+  <svg viewBox="0 0 400 260" role="img" aria-label="Lá bắp cải có vết bệnh được khoanh vùng">
+   <defs><linearGradient id="camBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3b26"/><stop offset="1" stop-color="#0c1f12"/></linearGradient></defs>
+   <rect width="400" height="260" fill="url(#camBg)"/>
+   <path d="M200 245C120 232 92 160 112 104 132 58 172 46 200 50c28-4 68 8 88 54 20 56-8 128-88 141z" fill="#5fae47"/>
+   <path d="M200 245V60M200 120l-50-32M200 120l50-32M200 168l-58-30M200 168l58-30M200 210l-44-22M200 210l44-22" stroke="#d9f5c8" stroke-width="3" fill="none" opacity=".75" stroke-linecap="round"/>
+   <path d="M270 92l-46 54 52 6z" fill="#d9b23a"/><path d="M268 98l-36 44M262 112l-24 30" stroke="#1d1d1d" stroke-width="3"/>
+   <rect class="cam__box" x="214" y="78" width="80" height="86" rx="6" fill="none" stroke="#f4b400" stroke-width="3" stroke-dasharray="10 6"/>
+   <g class="cam__scan"><rect x="0" y="0" width="400" height="3" fill="#7fe39c" opacity=".7"/></g>
+   <g transform="translate(18 18)"><rect width="150" height="30" rx="15" fill="#06150acc"/><circle cx="16" cy="15" r="5" fill="#ff5a4a"/><text x="30" y="20" fill="#fff" font-family="DM Sans, sans-serif" font-size="13" font-weight="700">Đang phân tích…</text></g>
+  </svg>
+  <figcaption>
+   <div><span>Kết quả</span><b>Thối đen</b></div>
+   <div class="cam__meter"><span>Độ tin cậy</span><b>94%</b><i><em style="width:94%"></em></i></div>
+   <p>Hình minh họa giao diện, không phải ảnh chụp thật.</p>
+  </figcaption>
+ </figure>
+</div></section>
+
 <section class="band ai" id="ai"><div class="wrap">
- <div class="kick">Trí tuệ nhân tạo</div><h2>Camera nhìn lá, báo bệnh trước khi lan</h2>
+ <div class="kick">Trí tuệ nhân tạo</div><h2>Bốn tình trạng lá AI nhận biết</h2>
  <p class="lead">Mô hình được huấn luyện bằng Teachable Machine trên ảnh lá bắp cải, phân loại 4 tình trạng:</p>
  <div class="leaves" id="leaves"></div>
  <p class="note">Dữ liệu huấn luyện tham khảo bộ ảnh “Image dataset of Cabbage Crop diseases” (Mendeley Data, giấy phép CC BY 4.0).</p>
