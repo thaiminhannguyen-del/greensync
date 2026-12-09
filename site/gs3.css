@@ -253,7 +253,8 @@ body.gs3::after{width:40vw;height:40vw;right:-10vw;bottom:-8vh;background:radial
 .gs3 .configuration-hint{font-size:13.5px;color:var(--g-mute);line-height:1.55}
 /* Tổng quan: thời tiết (rộng) + tình trạng & cảnh báo (cột phải) */
 .gs-split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
-.gs-split__main,.gs-split__side{display:grid;gap:16px;align-content:start}
+.gs-split__main,.gs-split__side{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
+.gs-split .gs-weather,.gs-split .gs-weather__hourly{min-width:0;max-width:100%}
 .gs-split .gs-section-title{margin:0!important}
 .gs-split .v2-overview-bottom{grid-template-columns:minmax(0,1fr)!important;gap:16px}
 .gs-split .v2-insight-card{min-height:0}
