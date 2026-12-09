@@ -83,40 +83,6 @@
 </div>
 </header>
 <div class="gs-body">
-<div class="gs-section-title"><h3>Thời tiết ngoài trời</h3></div>
-<section class="gs-weather" id="gsWeather" aria-labelledby="gsWeatherTitle">
-  <div class="gs-weather__heading">
-    <div class="gs-weather__title"><span class="gs-weather__symbol" aria-hidden="true">🌦️</span><div>
-      <p class="v2-eyebrow">DỰ BÁO NGOÀI TRỜI · OPEN-METEO</p>
-      <h3 id="gsWeatherTitle">Dự báo thời tiết</h3>
-      <p id="gsWeatherLocation" class="gs-weather__muted">Cà Mau · dự báo tham khảo</p>
-    </div></div>
-    <div class="gs-weather__actions">
-      <span class="gs-weather__timestamp" id="gsWeatherUpdated">Đang kết nối dịch vụ dự báo...</span>
-      <button id="gsWeatherRefresh" class="gs-weather__refresh" type="button" aria-label="Làm mới dự báo thời tiết">↻ Cập nhật</button>
-    </div>
-  </div>
-  <div class="gs-weather__lead">
-    <div><strong id="gsWeatherSummary">Đang tải dự báo thời tiết</strong>
-      <p id="gsWeatherDescription">Dữ liệu thời tiết ngoài trời, không phải số đo cảm biến nhà kính.</p></div>
-    <span class="gs-weather__source">Nguồn: Open-Meteo</span>
-  </div>
-  <div class="gs-weather__metrics" aria-label="Chỉ số dự báo">
-    <div class="gs-weather__metric"><span>🌡️ Nhiệt độ ngoài trời</span><strong id="gsWeatherTemperature">--°C</strong><small id="gsWeatherRange">Chưa có dữ liệu</small></div>
-    <div class="gs-weather__metric"><span>🌧️ Mưa trong 6 giờ</span><strong id="gsWeatherRain">--%</strong><small id="gsWeatherRainAmount">Chưa có dữ liệu</small></div>
-    <div class="gs-weather__metric"><span>💨 Gió giật dự báo</span><strong id="gsWeatherWind">-- km/h</strong><small>Giá trị lớn nhất 6 giờ tới</small></div>
-  </div>
-  <div class="gs-weather__details">
-    <div class="gs-weather__subhead"><h4>Diễn biến các giờ tới</h4><span>Tự cập nhật định kỳ</span></div>
-    <div class="gs-weather__hourly" id="gsWeatherHourly" aria-label="Dự báo theo giờ"><p class="gs-weather__muted">Đang tải...</p></div>
-  </div>
-  <div class="gs-weather__alerts" aria-live="polite">
-    <div class="gs-weather__subhead"><h4>🔔 Thông báo thời tiết</h4><span id="gsWeatherAlertCount">Chưa có cảnh báo</span></div>
-    <div id="gsWeatherAlerts"><p class="gs-weather__muted">Đang kiểm tra dự báo.</p></div>
-  </div>
-  <p class="gs-weather__disclaimer">Chỉ cảnh báo và đề xuất. Dự báo thời tiết không tự kích hoạt bơm, quạt hoặc đèn.</p>
-</section>
-
 <div class="gs-section-title"><h3>Thông số môi trường</h3><button class="gs-textlink" type="button" data-go="monitor">Xem biểu đồ →</button></div>
 <details class="panel sensors-panel collapsible-panel" data-original-panel="sensors" open="">
 <summary class="panel__header panel__summary">
@@ -172,9 +138,49 @@
 </div>
 </div>
 </details>
+<div class="gs-split">
+<div class="gs-split__main">
+<div class="gs-section-title"><h3>Thời tiết ngoài trời</h3></div>
+<section class="gs-weather" id="gsWeather" aria-labelledby="gsWeatherTitle">
+  <div class="gs-weather__heading">
+    <div class="gs-weather__title"><span class="gs-weather__symbol" aria-hidden="true">🌦️</span><div>
+      <p class="v2-eyebrow">DỰ BÁO NGOÀI TRỜI · OPEN-METEO</p>
+      <h3 id="gsWeatherTitle">Dự báo thời tiết</h3>
+      <p id="gsWeatherLocation" class="gs-weather__muted">Cà Mau · dự báo tham khảo</p>
+    </div></div>
+    <div class="gs-weather__actions">
+      <span class="gs-weather__timestamp" id="gsWeatherUpdated">Đang kết nối dịch vụ dự báo...</span>
+      <button id="gsWeatherRefresh" class="gs-weather__refresh" type="button" aria-label="Làm mới dự báo thời tiết">↻ Cập nhật</button>
+    </div>
+  </div>
+  <div class="gs-weather__lead">
+    <div><strong id="gsWeatherSummary">Đang tải dự báo thời tiết</strong>
+      <p id="gsWeatherDescription">Dữ liệu thời tiết ngoài trời, không phải số đo cảm biến nhà kính.</p></div>
+    <span class="gs-weather__source">Nguồn: Open-Meteo</span>
+  </div>
+  <div class="gs-weather__metrics" aria-label="Chỉ số dự báo">
+    <div class="gs-weather__metric"><span>🌡️ Nhiệt độ ngoài trời</span><strong id="gsWeatherTemperature">--°C</strong><small id="gsWeatherRange">Chưa có dữ liệu</small></div>
+    <div class="gs-weather__metric"><span>🌧️ Mưa trong 6 giờ</span><strong id="gsWeatherRain">--%</strong><small id="gsWeatherRainAmount">Chưa có dữ liệu</small></div>
+    <div class="gs-weather__metric"><span>💨 Gió giật dự báo</span><strong id="gsWeatherWind">-- km/h</strong><small>Giá trị lớn nhất 6 giờ tới</small></div>
+  </div>
+  <div class="gs-weather__details">
+    <div class="gs-weather__subhead"><h4>Diễn biến các giờ tới</h4><span>Tự cập nhật định kỳ</span></div>
+    <div class="gs-weather__hourly" id="gsWeatherHourly" aria-label="Dự báo theo giờ"><p class="gs-weather__muted">Đang tải...</p></div>
+  </div>
+  <div class="gs-weather__alerts" aria-live="polite">
+    <div class="gs-weather__subhead"><h4>🔔 Thông báo thời tiết</h4><span id="gsWeatherAlertCount">Chưa có cảnh báo</span></div>
+    <div id="gsWeatherAlerts"><p class="gs-weather__muted">Đang kiểm tra dự báo.</p></div>
+  </div>
+  <p class="gs-weather__disclaimer">Chỉ cảnh báo và đề xuất. Dự báo thời tiết không tự kích hoạt bơm, quạt hoặc đèn.</p>
+</section>
+</div>
+<div class="gs-split__side">
+<div class="gs-section-title"><h3>Tình trạng &amp; cảnh báo</h3></div>
 <div class="v2-overview-bottom">
 <section class="v2-insight-card"><div class="v2-insight-card__head"><div class="v2-insight-icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 22v-9"></path><path d="M12 16c-4 0-8-2-8-9 5 0 8 2 8 9ZM12 12c0-4 2-7 8-8 0 5-2 8-8 8Z"></path></svg></div><div><h3>Tình trạng nhà vườn</h3><p>Một đầu dò độ ẩm đất tại A0; không lắp khu B</p></div></div><div class="v2-insight-rows"><div><span>Độ ẩm đất khu A</span><strong id="summarySoilOne">--%</strong></div><div><span>Khu B (không lắp)</span><strong id="summarySoilTwo">--%</strong></div><div><span>Dữ liệu lần cuối</span><strong id="summaryUpdated">--</strong></div></div><button class="v2-link-button" data-go="monitor" type="button">Xem biểu đồ chi tiết <svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 12h16m-7-7 7 7-7 7"></path></svg></button></section>
 <section class="v2-insight-card v2-insight-card--alerts"><div class="v2-insight-card__head"><div class="v2-insight-icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"></path><path d="M10 21h4"></path></svg></div><div><h3>Cảnh báo gần đây</h3><p>Những thông tin cần chú ý</p></div></div><div class="v2-overview-alerts" id="overviewAlerts"><p class="v2-empty">Hiện chưa có cảnh báo mới.</p></div></section>
+</div>
+</div>
 </div>
 <details class="panel pwa-panel collapsible-panel" data-original-panel="pwa" id="huongdan">
 <summary class="panel__header panel__summary">

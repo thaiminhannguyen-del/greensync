@@ -225,3 +225,72 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
  .gs-reveal{opacity:1;transform:none;transition:none}
 }
 .gs-gauge[data-level="none"] .gs-gauge__bar{opacity:0}
+
+/* ===================== Nền sống động (v3.2) ===================== */
+body.gs3{background-color:#eef6ef;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23008929' stroke-opacity='.07' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M30 50c0-16 12-26 28-26 0 16-12 26-28 26zM30 50l22-20'/%3E%3Cpath d='M110 120c0-14 10-22 24-22 0 14-10 22-24 22zM110 120l18-17'/%3E%3Cpath d='M118 30c8 0 14 6 14 14-8 0-14-6-14-14z'/%3E%3Cpath d='M40 120c6 0 11 5 11 11-6 0-11-5-11-11z'/%3E%3C/g%3E%3C/svg%3E")}
+body.gs3::before,body.gs3::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(60px);pointer-events:none}
+body.gs3::before{width:46vw;height:46vw;left:-12vw;top:18vh;background:radial-gradient(circle,#7fe39c66,transparent 70%);animation:gs-float 18s ease-in-out infinite alternate}
+body.gs3::after{width:40vw;height:40vw;right:-10vw;bottom:-8vh;background:radial-gradient(circle,#f4b40040,transparent 70%);animation:gs-float 22s ease-in-out infinite alternate-reverse}
+.gs-main{position:relative;isolation:isolate}
+.gs-main::before{content:"";position:fixed;inset:auto 0 0 0;height:160px;z-index:-1;pointer-events:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 90C200 50 400 120 600 90S1000 40 1200 80V160H0z' fill='%23008929' fill-opacity='.08'/%3E%3Cpath d='M0 120C250 90 450 150 700 120S1050 90 1200 115V160H0z' fill='%23008929' fill-opacity='.10'/%3E%3C/svg%3E") bottom/100% 100% no-repeat}
+.gs3 .v2-view .panel,.gs3 .v2-insight-card,.gs3 .metric-card,.gs3 .gs-weather{background:#ffffffe8;backdrop-filter:blur(6px)}
+.gs-section-title h3{display:inline-flex;align-items:center;gap:10px}
+.gs-section-title h3::before{content:"";width:12px;height:12px;border-radius:4px 12px;background:var(--g);transform:rotate(-20deg)}
+@keyframes gs-float{0%{transform:translate(0,0) scale(1)}100%{transform:translate(8vw,-6vh) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){body.gs3::before,body.gs3::after{animation:none}}
+
+/* ===================== Bố cục chuyên nghiệp (v3.3) ===================== */
+/* Lưới thống nhất: khoảng cách 24px, thẻ đệm 24px, tiêu đề phần cùng một kiểu */
+.gs-body{gap:24px}
+.gs3 .v2-view .panel,.gs3 .v2-insight-card,.gs3 .gs-weather,.gs3 .metric-card{padding:24px}
+.gs3 .v2-view .sensors-panel{padding:0}
+.gs-section-title{margin:6px 0 -8px!important;min-height:32px;align-items:center}
+.gs-section-title h3{font-size:20px;letter-spacing:-.01em}
+.gs3 .v2-view .panel__summary h2,.gs3 .v2-view .panel > h2,.gs3 .v2-insight-card h3{font-size:18px;line-height:1.25}
+.gs3 .v2-view .panel__eyebrow{margin-bottom:4px}
+.gs3 .configuration-hint{font-size:13.5px;color:var(--g-mute);line-height:1.55}
+/* Tổng quan: thời tiết (rộng) + tình trạng & cảnh báo (cột phải) */
+.gs-split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:24px;align-items:start}
+.gs-split__main,.gs-split__side{display:grid;gap:16px;align-content:start}
+.gs-split .gs-section-title{margin:0!important}
+.gs-split .v2-overview-bottom{grid-template-columns:minmax(0,1fr)!important;gap:16px}
+.gs-split .v2-insight-card{min-height:0}
+.gs3 .metric-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.gs3 .metric-card{min-height:140px;grid-template-columns:48px minmax(0,1fr);align-items:start}
+.gs3 .metric-card__icon{width:48px;height:48px}
+/* Điều khiển / Giám sát / Cài đặt: hai cột bằng nhau, thẻ cùng chiều cao hàng */
+.gs3 .v2-control-grid,.gs3 .v2-monitor-grid,.gs3 .v2-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:stretch}
+.gs3 .v2-settings-grid{align-items:start}
+.gs3 .v2-control-grid > .panel,.gs3 .v2-monitor-grid > .panel{height:100%}
+.gs3 .device-list{gap:12px}
+.gs3 .device-row{min-height:68px;padding:12px 16px}
+.gs3 .door-control-panel{margin-top:16px;box-shadow:none;background:var(--g-bg)!important}
+.gs3 .door-manual-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.gs3 .automation-list{gap:12px}
+.gs3 .range-row{padding:4px 2px}
+.gs3 .environment-panel canvas{width:100%!important}
+.gs3 .chart-panel{background:var(--g-bg);border-radius:16px;padding:16px}
+.gs3 .alerts-list{max-height:420px;overflow:auto}
+.gs3 .topic-map{max-height:300px;overflow:auto;padding-right:4px}
+/* Lịch sử: các khối giãn đều */
+.gs3 #view-history .gs-body > .panel{padding:24px}
+/* Banner trang con gọn hơn */
+.gs-hero:not(.gs-hero--home){min-height:200px;padding-block:28px}
+.gs-hero:not(.gs-hero--home) h2{font-size:clamp(28px,3.6vw,44px)}
+.gs-hero--home{padding:32px 36px;gap:32px}
+.gs-scene{max-width:500px}
+@media(max-width:1180px){.gs-split{grid-template-columns:minmax(0,1fr)}.gs3 .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.gs3 .v2-control-grid,.gs3 .v2-monitor-grid,.gs3 .v2-settings-grid{grid-template-columns:minmax(0,1fr)}.gs-hero--home{padding:24px}}
+@media(max-width:620px){.gs-body{gap:18px}.gs3 .v2-view .panel,.gs3 .v2-insight-card,.gs3 .gs-weather,.gs3 .metric-card{padding:16px}.gs3 .metric-grid{gap:12px}.gs3 .metric-card{grid-template-columns:minmax(0,1fr)}.gs-hero:not(.gs-hero--home){min-height:0;padding:22px 18px}}
+.gs3 .v2-view .sensors-panel{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.gs3 .v2-view .metric-card .metric-card__body h2{font-size:30px;line-height:1.1;margin-top:2px}
+.gs3 .v2-view .metric-card .metric-card__body p{font-size:13.5px}
+.gs3 .app-footer{background:transparent}
+.gs3 .v2-section-label{margin:6px 0 -8px!important}
+.gs3 .v2-section-label .v2-eyebrow{display:none}
+.gs3 .v2-section-label h3{display:inline-flex;align-items:center;gap:10px;font-size:20px;margin:0}
+.gs3 .v2-section-label h3::before{content:"";width:12px;height:12px;border-radius:4px 12px;background:var(--g);transform:rotate(-20deg)}
+.gs3 .automation-toggle input[type=checkbox],.gs3 #doorSyncToggle{accent-color:var(--g);width:22px;height:22px;cursor:pointer}
+.gs3 .automation-toggle{border-radius:14px}
