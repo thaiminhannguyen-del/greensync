@@ -1,0 +1,46 @@
+{
+  "deviceId": "farm-01",
+  "bootId": "boot_fixture",
+  "seq": 1,
+  "sensors": {
+    "temperature": 27.0,
+    "humidity": 63.0,
+    "soilOne": 68.0,
+    "soilTwo": 66.0,
+    "light": 72.0
+  },
+  "outputs": {
+    "light": false,
+    "pump": false,
+    "fan": false
+  },
+  "manualMode": false,
+  "hardwareVerified": false,
+  "wiringProfile": "mock",
+  "irrigationStatus": {
+    "config": {
+      "mode": "moisture",
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "slots": [
+        {
+          "time": "08:00",
+          "seconds": 5
+        },
+        {
+          "time": "17:00",
+          "seconds": 5
+        }
+      ]
+    },
+    "manual_mode": false,
+    "clock_ready": false
+  }
+}

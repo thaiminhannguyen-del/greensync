@@ -1,0 +1,26 @@
+/* Isolated weather panel for GreenSync overview. Existing sections unchanged. */
+.gs-weather{border-radius:24px;border:1px solid #b9e3c6;background:linear-gradient(145deg,#f0fbf4,#fff 62%);padding:22px;margin:4px 0 26px;box-shadow:0 9px 30px #0a774510;color:#1e4030}
+.gs-weather__heading,.gs-weather__lead,.gs-weather__subhead{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}
+.gs-weather__heading{margin-bottom:18px}.gs-weather__title{display:flex;align-items:center;gap:12px}.gs-weather__symbol{font-size:28px;background:#dcfce7;padding:12px;border-radius:18px}
+.gs-weather h3{font-size:22px;margin:3px 0 1px;color:#124c30}.gs-weather h4{font-size:15px;margin:0;color:#144a30}
+.gs-weather__muted,.gs-weather__timestamp,.gs-weather__disclaimer{font-size:12px;color:#65806e;margin:0}.gs-weather__timestamp{max-width:290px;text-align:right}
+.gs-weather__actions{display:flex;align-items:flex-end;flex-direction:column;gap:9px}
+.gs-weather__refresh{border:1px solid #95c7a7;background:#fff;color:#12693e;font:inherit;font-size:12px;font-weight:700;padding:8px 12px;border-radius:12px;cursor:pointer}
+.gs-weather__refresh:focus-visible{outline:3px solid #55ba7d;outline-offset:2px}.gs-weather__refresh:disabled{opacity:.5;cursor:wait}
+.gs-weather__lead{background:#e0f5e7;border-radius:16px;padding:17px 18px;align-items:center;margin-bottom:14px}.gs-weather__lead strong{font-size:20px;color:#125e35}.gs-weather__lead p{color:#526f5c;font-size:13px;margin:6px 0 0}
+.gs-weather__source{color:#35835a;border:1px solid #b5dfc4;background:#f6fff9;border-radius:18px;font-size:11px;white-space:nowrap;padding:6px 10px}
+.gs-weather__metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gs-weather__metric{background:#fff;border:1px solid #dfebe2;border-radius:15px;padding:14px;display:flex;flex-direction:column;gap:5px}
+.gs-weather__metric span{font-size:12px;color:#53715f}.gs-weather__metric strong{font-size:24px;color:#195a39;font-variant-numeric:tabular-nums}.gs-weather__metric small{font-size:11px;color:#728779}
+.gs-weather__details,.gs-weather__alerts{margin-top:19px}.gs-weather__subhead{align-items:center;margin-bottom:12px}.gs-weather__subhead span{font-size:11px;color:#647e6d}
+.gs-weather__hourly{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+.gs-weather__hour{flex:0 0 102px;background:#fff;border:1px solid #e3eae5;border-radius:13px;text-align:center;padding:12px 8px;display:flex;flex-direction:column;gap:6px}
+.gs-weather__hour time{font-size:12px;color:#527760}.gs-weather__hour strong{font-size:19px;color:#234f37}.gs-weather__hour span{font-size:12px;color:#3d8663}
+.gs-weather__alerts-list{display:grid;gap:8px}.gs-weather__alert{padding:12px 14px;border-radius:13px;background:#fff8e4;border:1px solid #eed99c;color:#6b4c16}
+.gs-weather__alert strong{display:block;font-size:13px;margin-bottom:4px}.gs-weather__alert p{font-size:12px;margin:0;line-height:1.6}
+.gs-weather__alert--info{background:#ecf9f1;border-color:#c7e9d1;color:#295d3c}
+.gs-weather__empty{font-size:13px;color:#627a69;background:#fff;border:1px dashed #c7e6cf;border-radius:13px;padding:14px;margin:0}
+.gs-weather__disclaimer{margin:14px 0 0;line-height:1.6}
+.gs-soil-data-source[hidden]{display:none!important}
+@media(max-width:680px){.gs-weather{padding:16px;border-radius:19px;margin-bottom:19px}.gs-weather__heading,.gs-weather__lead{flex-direction:column;align-items:stretch}.gs-weather__heading{gap:10px}.gs-weather__actions{flex-direction:row;align-items:center;justify-content:space-between}.gs-weather__timestamp{text-align:left}.gs-weather__source{align-self:flex-start}.gs-weather__metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-weather__metric:last-child{grid-column:1/-1}.gs-weather__metric strong{font-size:21px}.gs-weather__lead strong{font-size:18px}}
+@media(max-width:380px){.gs-weather__metrics{grid-template-columns:1fr}.gs-weather__metric:last-child{grid-column:auto}.gs-weather__actions{flex-wrap:wrap}}

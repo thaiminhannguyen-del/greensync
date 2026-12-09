@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenSync – Nhà kính xanh thông minh</title>
+<meta name="claude:search" content="Trang giới thiệu dự án GreenSync, nhà kính thông minh trồng bắp cải và rau cải cho cuộc thi khoa học kỹ thuật. Trang có ảnh minh họa nhà kính, các phần vấn đề, giải pháp, sơ đồ hoạt động, cảm biến, AI nhận diện bệnh lá, kết quả mô phỏng và nhóm thực hiện. Phong cách website nông nghiệp xanh trắng, chữ in hoa đậm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: một website nông nghiệp tươi, tự tin, dễ đọc cho giám khảo và phụ huynh.
+   IDEA: tấm biển giới thiệu của một nông trại công nghệ cao – lớn, sạch, xanh lá.
+   PICTURE: cảnh nhà kính vẽ SVG với luống cải, cảm biến, camera và sóng MQTT.
+   COLOUR and TYPE: trắng + xanh rừng đậm #06150a + xanh lá #008929, nhấn vàng nắng #f4b400; DM Sans in hoa + Open Sans.
+   LAYOUT: hero tràn viền, các dải trắng/xanh xen kẽ, lưới thẻ 4 cột co về 1 cột trên điện thoại. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0b1a0f);--soft:light-dark(#f3f7f2,#11241a);--ink:light-dark(#06150a,#e9f3ea);
+ --mute:light-dark(#4b5d50,#a9bcae);--g:light-dark(#008929,#3ccf6a);--deep:#06150a;--sun:#f4b400;
+ --line:light-dark(#dfe8e0,#1f3a28);--card:light-dark(#ffffff,#102017)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"DM Sans",system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,44px);font-weight:800}
+h3{font-size:21px;font-weight:700}
+p{margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(48px,7vw,96px) max(5vw,16px)}
+.soft{background:var(--soft)}
+.kick{font-weight:700;font-size:14px;color:var(--g);margin-bottom:12px}
+.lead{color:var(--mute);font-size:17px;max-width:62ch;margin-top:14px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 26px;border-radius:999px;font:700 16px "DM Sans",sans-serif;text-decoration:none;border:2px solid transparent;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}.btn:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.btn.pri{background:var(--sun);color:#1b1400}.btn.out{border-color:#ffffff80;color:#fff}
+/* nav */
+nav{position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:12px max(5vw,16px);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px "DM Sans",sans-serif;text-decoration:none}
+.logo svg{width:36px;height:36px}
+.links{display:flex;gap:4px 22px;margin-left:auto;flex-wrap:wrap}
+.links a{text-decoration:none;font-weight:600;font-size:15px;padding:8px 0}
+.links a:hover{color:var(--g)}
+nav .btn{min-height:42px;padding:0 18px;background:var(--g);color:#fff;font-size:15px}
+/* hero */
+.hero{background:var(--deep);color:#fff;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding:clamp(36px,5vw,64px) max(5vw,16px) 0}
+.hero .kick{color:#7fe39c}
+.hero h1{font-size:clamp(36px,6.2vw,74px);font-weight:800;text-transform:uppercase;letter-spacing:-.01em;max-width:15ch}
+.hero p{color:#cfe3d4;font-size:18px;max-width:58ch;margin-top:18px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+.scene{width:100%;height:auto;display:block;margin-top:8px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--g);color:#fff}
+.facts div{padding:22px max(2vw,14px);border-right:1px solid #ffffff33}
+.facts b{display:block;font:800 clamp(26px,3.4vw,40px)/1 "DM Sans",sans-serif}
+.facts span{font-size:14px;opacity:.92}
+/* grids */
+.grid{display:grid;gap:22px;margin-top:40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px}
+.card p{color:var(--mute);margin-top:10px;font-size:15.5px}
+.ico{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--g) 14%,transparent);color:var(--g);margin-bottom:18px}
+.ico svg{width:30px;height:30px}
+.prob{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(24px,5vw,70px);align-items:start}
+.prob ol{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.prob li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;padding:20px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.prob li i{font:800 18px "DM Sans";width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--deep);color:#7fe39c;font-style:normal}
+:root[data-theme=dark] .prob li i{background:#1f3a28}
+.prob li p{color:var(--mute);font-size:15.5px;margin-top:4px}
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:44px;counter-reset:s}
+.step{position:relative;padding:0 18px 0 0}
+.step .dot{width:64px;height:64px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;position:relative;z-index:1}
+.step .dot svg{width:30px;height:30px}
+.step:not(:last-child)::after{content:"";position:absolute;top:31px;left:64px;right:0;border-top:2px dashed var(--g);opacity:.55}
+.step h3{margin-top:18px;font-size:19px}.step p{color:var(--mute);font-size:15px;margin-top:6px}
+/* tables */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:40px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+caption{text-align:left;font:700 19px "DM Sans";padding:0 0 12px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+th{background:color-mix(in srgb,var(--g) 10%,transparent);font-weight:700;font-size:14px}
+tr:last-child td{border-bottom:0}
+td code{font:600 13.5px ui-monospace,monospace;color:var(--g);white-space:nowrap}
+/* AI */
+.ai{background:var(--deep);color:#fff}
+.ai .lead{color:#cfe3d4}.ai .kick{color:#7fe39c}
+.leaves{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:40px}
+.leaf{background:#0f2516;border:1px solid #23452f;border-radius:18px;padding:22px;text-align:center}
+.leaf svg{width:100%;max-width:150px;height:auto;margin:0 auto 12px;display:block}
+.leaf p{color:#b5cdbb;font-size:14.5px;margin-top:6px}
+.note{font-size:13.5px;color:var(--mute);margin-top:22px}
+.ai .note{color:#9db7a4}
+/* results */
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px;margin-top:40px}
+.meter{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px}
+.meter b{font:800 clamp(40px,5vw,56px)/1 "DM Sans";color:var(--g)}
+.meter .bar{height:12px;border-radius:9px;background:var(--line);margin:18px 0 8px;overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--g);border-radius:9px}
+.meter p{color:var(--mute);font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--sun) 25%,transparent);color:light-dark(#6b4c00,#ffd76a);margin-top:14px}
+/* team */
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:22px;margin-top:40px}
+.mem{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;text-align:center}
+.av{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font:800 32px "DM Sans";color:#fff;background:var(--g)}
+.mem small{display:block;color:var(--g);font-weight:700;font-size:13.5px;margin-top:6px}
+/* cta band */
+.end{background:var(--g);color:#fff;text-align:center}
+.end h2{max-width:20ch;margin:0 auto}.end p{max-width:56ch;margin:14px auto 0;color:#e4f7e9}
+.end .cta{justify-content:center}
+footer{background:var(--deep);color:#b5cdbb;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-between;padding:28px max(5vw,16px)}
+.sway{transform-origin:50% 100%;animation:sw 5s ease-in-out infinite}
+.pulse{animation:pu 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes sw{50%{transform:rotate(1.5deg)}}@keyframes pu{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.6)}}
+@media(prefers-reduced-motion:reduce){.sway,.pulse{animation:none}.btn{transition:none}html{scroll-behavior:auto}}
+@media(max-width:900px){.prob,.two{grid-template-columns:minmax(0,1fr)}.leaves{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .flow{grid-template-columns:minmax(0,1fr);gap:22px}.step{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 18px;padding:0}.step h3{margin-top:4px}.step p{grid-column:2}.step:not(:last-child)::after{top:64px;bottom:-22px;left:31px;right:auto;border-top:0;border-left:2px dashed var(--g)}}
+@media(max-width:600px){.links{display:none}nav .btn{margin-left:auto}.leaves{grid-template-columns:minmax(0,1fr)}th,td{padding:10px 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+ <a class="logo" href="#top" aria-label="GreenSync, về đầu trang"><img src="/icons/icon-192.png" alt="Logo GreenSync" width="36" height="36" style="border-radius:10px">GreenSync</a>
+ <div class="links"><a href="#van-de">Vấn đề</a><a href="#giai-phap">Giải pháp</a><a href="#hoat-dong">Hoạt động</a><a href="#ai">AI</a><a href="#ket-qua">Kết quả</a><a href="#nhom">Nhóm</a></div>
+ <a class="btn" href="/#overview">Bảng điều khiển</a>
+</div></nav>
+
+<header class="hero" id="top">
+ <div class="wrap">
+  <div>
+   <div class="kick">Dự án STEM · Mã nhóm CK22 · THPT Hồ Thị Kỷ, Cà Mau</div>
+   <h1>Nhà kính xanh thông minh cho rau cải</h1>
+   <p>GreenSync tự đo nhiệt độ, độ ẩm, ánh sáng và CO₂, tự tưới, bật quạt, bật đèn khi cần, và dùng camera AI phát hiện sớm bệnh trên lá bắp cải. Mọi số liệu xem trực tiếp trên điện thoại.</p>
+   <div class="cta"><a class="btn pri" href="/#overview">Xem số liệu trực tiếp</a><a class="btn out" href="#hoat-dong">Cách hệ thống hoạt động</a></div>
+  </div>
+  <svg class="scene" viewBox="0 0 1200 380" role="img" aria-label="Minh họa nhà kính GreenSync với luống bắp cải, cảm biến, camera AI, quạt, đèn và tín hiệu gửi về điện thoại">
+   <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2a17"/><stop offset="1" stop-color="#16422a"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe8b6" stop-opacity=".22"/><stop offset="1" stop-color="#9fe8b6" stop-opacity=".06"/></linearGradient>
+    <radialGradient id="cab" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c9f29a"/><stop offset=".6" stop-color="#6cbf4a"/><stop offset="1" stop-color="#2f7d34"/></radialGradient>
+    <g id="cabbage"><ellipse cx="0" cy="6" rx="30" ry="7" fill="#000" opacity=".25"/><path d="M-30 0c-4-16 8-26 18-20 2-12 22-14 26-2 10-6 22 4 16 18 4 6-2 12-10 10H-22c-8 2-12-2-8-6z" fill="#2f7d34"/><circle cx="0" cy="-10" r="17" fill="url(#cab)"/><path d="M-8-20c6 4 8 12 6 20M6-22c-4 6-4 14 0 22" stroke="#2f7d34" stroke-width="2" fill="none" opacity=".6"/></g>
+   </defs>
+   <rect width="1200" height="380" fill="url(#sky)"/>
+   <circle cx="1080" cy="70" r="38" fill="#f4b400" opacity=".9"/>
+   <path d="M0 330c200-30 400-20 600-10s420 10 600-10v70H0z" fill="#0a2012"/>
+   <!-- greenhouse -->
+   <g>
+    <path d="M190 330V170l290-110 290 110v160z" fill="url(#glass)" stroke="#7fe39c" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M480 60v270M335 115v215M625 115v215M190 250h580" stroke="#7fe39c" stroke-width="1.5" opacity=".45"/>
+    <path d="M190 170l290-110 290 110" fill="none" stroke="#c9f7d6" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="210" y="300" width="540" height="30" rx="6" fill="#5b3a1e"/><rect x="210" y="300" width="540" height="6" rx="3" fill="#7a5230"/>
+    <g class="sway"><use href="#cabbage" x="260" y="298"/><use href="#cabbage" x="345" y="298"/><use href="#cabbage" x="430" y="298"/><use href="#cabbage" x="530" y="298"/><use href="#cabbage" x="615" y="298"/><use href="#cabbage" x="700" y="298"/></g>
+    <!-- fan -->
+    <g transform="translate(250 200)"><circle r="26" fill="#0f2516" stroke="#7fe39c" stroke-width="3"/><path d="M0 0c-4-14 2-22 8-20s4 14-8 20zm0 0c14-4 22 2 20 8s-14 4-20-8zm0 0c4 14-2 22-8 20s-4-14 8-20zm0 0c-14 4-22-2-20-8s14-4 20 8z" fill="#7fe39c"/></g>
+    <!-- grow light -->
+    <rect x="400" y="140" width="160" height="12" rx="6" fill="#f4b400"/><path d="M400 152l-30 70h220l-30-70z" fill="#f4b400" opacity=".14"/>
+    <!-- camera -->
+    <g transform="translate(700 175)"><rect x="-22" y="-14" width="44" height="28" rx="7" fill="#e9f3ea"/><circle r="9" fill="#06150a"/><circle r="4" fill="#3ccf6a"/><path d="M-12 14l-60 100M12 14l40 100" stroke="#e9f3ea" stroke-width="1.5" stroke-dasharray="5 6" opacity=".5"/></g>
+    <!-- water pipe -->
+    <path d="M770 280h-40v-6h-480" fill="none" stroke="#5ab8e8" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#5ab8e8"><circle cx="300" cy="288" r="3"/><circle cx="470" cy="288" r="3"/><circle cx="660" cy="288" r="3"/></g>
+    <!-- sensor box -->
+    <g transform="translate(560 240)"><rect x="-26" y="-20" width="52" height="40" rx="8" fill="#008929" stroke="#c9f7d6" stroke-width="2"/><text y="6" text-anchor="middle" fill="#fff" font-family="DM Sans" font-weight="800" font-size="14">IoT</text></g>
+   </g>
+   <!-- signal to phone -->
+   <g transform="translate(940 200)">
+    <circle r="40" fill="none" stroke="#7fe39c" stroke-width="3" class="pulse"/>
+    <path d="M-150 40c40-90 110-110 150-60" fill="none" stroke="#7fe39c" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+    <rect x="-34" y="-60" width="68" height="130" rx="14" fill="#e9f3ea"/><rect x="-27" y="-48" width="54" height="104" rx="6" fill="#0f2516"/>
+    <path d="M-20 30l12-14 10 8 14-22" fill="none" stroke="#3ccf6a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="-20" y="-38" width="40" height="8" rx="4" fill="#f4b400"/><rect x="-20" y="-24" width="26" height="6" rx="3" fill="#7fe39c" opacity=".6"/>
+   </g>
+  </svg>
+ </div>
+ <div class="facts">
+  <div><b>6</b><span>thông số môi trường đo liên tục</span></div>
+  <div><b>4</b><span>thiết bị tự điều khiển qua relay</span></div>
+  <div><b>4</b><span>tình trạng lá AI phân loại được</span></div>
+  <div><b>24/7</b><span>xem và điều khiển từ xa qua MQTT</span></div>
+ </div>
+</header>
+
+<section class="band" id="van-de"><div class="wrap prob">
+ <div><div class="kick">Vấn đề</div><h2>Trồng rau trong nhà kính vẫn phụ thuộc vào cảm tính</h2><p class="lead">Ở đồng bằng nắng nóng như Cà Mau, nhà kính giúp che mưa và côn trùng, nhưng cũng dễ quá nóng, quá ẩm và khó theo dõi nếu không có người túc trực.</p></div>
+ <ol>
+  <li><i>1</i><div><h3>Tưới theo giờ, không theo nhu cầu</h3><p>Tưới cố định ngày hai lần, dù đất còn ẩm hay đã khô, gây lãng phí nước và úng rễ.</p></div></li>
+  <li><i>2</i><div><h3>Nhiệt độ trong nhà kính tăng nhanh</h3><p>Buổi trưa không khí trong nhà kính nóng lên nhanh, rau cải dễ héo nếu không thông gió kịp lúc.</p></div></li>
+  <li><i>3</i><div><h3>Bệnh lá phát hiện muộn</h3><p>Thối đen, sương mai, đốm lá lan nhanh trên bắp cải; khi mắt thường thấy rõ thì thường đã lây sang nhiều cây.</p></div></li>
+ </ol>
+</div></section>
+
+<section class="band soft" id="giai-phap"><div class="wrap">
+ <div class="kick">Giải pháp GreenSync</div><h2>Một hệ thống, bốn việc làm thay người trồng</h2>
+ <p class="lead">Bộ điều khiển YOLO UNO (ESP32-S3) đọc cảm biến, tự quyết định bật tắt thiết bị và gửi dữ liệu lên website qua MQTT.</p>
+ <div class="grid">
+  <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v11"/><circle cx="12" cy="17" r="4"/><path d="M16 6h3M16 10h3"/></svg></div><h3>Giám sát môi trường</h3><p>Nhiệt độ, độ ẩm không khí, độ ẩm đất, ánh sáng (lux và %), nồng độ CO₂; hiển thị trên màn LCD và website.</p></article>
+  <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></div><h3>Tưới và thông gió tự động</h3><p>Đất khô thì bơm nước, nóng thì bật quạt, thiếu sáng thì bật đèn. Ngưỡng bật/tắt chỉnh được ngay trên website.</p></article>
+  <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></div><h3>Camera AI soi bệnh lá</h3><p>Mô hình học máy nhận ra lá khỏe, thối đen, sương mai và đốm lá Alternaria để cảnh báo sớm.</p></article>
+  <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M6 16l4-5 3 3 5-7"/></svg></div><h3>Lịch sử và báo cáo</h3><p>Lưu mẫu mỗi phút, vẽ biểu đồ theo 24 giờ hoặc dài hơn và xuất file CSV để phân tích thực nghiệm.</p></article>
+ </div>
+</div></section>
+
+<section class="band" id="hoat-dong"><div class="wrap">
+ <div class="kick">Cách hoạt động</div><h2>Từ luống cải đến màn hình điện thoại</h2>
+ <div class="flow">
+  <div class="step"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v11"/><circle cx="12" cy="17" r="4"/></svg></div><h3>Cảm biến đo</h3><p>DHT20, cảm biến đất, VEML6040 và ACD1100 đọc môi trường liên tục.</p></div>
+  <div class="step"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div><h3>YOLO UNO xử lý</h3><p>So với ngưỡng cài đặt, có vùng trễ để quạt và bơm không bật tắt liên tục.</p></div>
+  <div class="step"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="#fff"/></svg></div><h3>Gửi qua MQTT</h3><p>Dữ liệu và lệnh đi qua máy chủ MQTT OhStem bằng Wi‑Fi.</p></div>
+  <div class="step"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg></div><h3>Xem và điều khiển</h3><p>Website hiển thị số liệu, biểu đồ, và cho phép bật tắt thiết bị thủ công.</p></div>
+ </div>
+ <div class="two">
+  <table><caption>Cảm biến</caption><thead><tr><th>Thiết bị</th><th>Đo gì</th></tr></thead><tbody>
+   <tr><td>DHT20</td><td>Nhiệt độ, độ ẩm không khí</td></tr>
+   <tr><td>Cảm biến độ ẩm đất (A0)</td><td>Độ ẩm đất</td></tr>
+   <tr><td>VEML6040</td><td>Cường độ ánh sáng</td></tr>
+   <tr><td>ACD1100</td><td>Nồng độ CO₂ (ppm)</td></tr>
+   <tr><td>LCD 1602</td><td>Hiển thị tại chỗ</td></tr>
+  </tbody></table>
+  <table><caption>Thiết bị điều khiển</caption><thead><tr><th>Relay</th><th>Thiết bị</th><th>Kênh</th></tr></thead><tbody>
+   <tr><td>Relay 1</td><td>Máy bơm thuốc (thủ công)</td><td><code>V21</code></td></tr>
+   <tr><td>Relay 2</td><td>Đèn trồng cây</td><td><code>V5</code></td></tr>
+   <tr><td>Relay 3</td><td>Máy bơm nước</td><td><code>V6</code></td></tr>
+   <tr><td>Relay 4</td><td>Quạt thông gió</td><td><code>V7</code></td></tr>
+   <tr><td>Servo D12</td><td>Cửa nhà kính</td><td><code>V23</code></td></tr>
+  </tbody></table>
+ </div>
+</div></section>
+
+<section class="band ai" id="ai"><div class="wrap">
+ <div class="kick">Trí tuệ nhân tạo</div><h2>Camera nhìn lá, báo bệnh trước khi lan</h2>
+ <p class="lead">Mô hình được huấn luyện bằng Teachable Machine trên ảnh lá bắp cải, phân loại 4 tình trạng:</p>
+ <div class="leaves" id="leaves"></div>
+ <p class="note">Dữ liệu huấn luyện tham khảo bộ ảnh “Image dataset of Cabbage Crop diseases” (Mendeley Data, giấy phép CC BY 4.0).</p>
+</div></section>
+
+<section class="band" id="ket-qua"><div class="wrap">
+ <div class="kick">Kết quả</div><h2>Hiệu quả dự kiến so với cách làm thông thường</h2>
+ <p class="lead">Số liệu dưới đây là kết quả mô phỏng, sẽ được thay bằng số đo thật sau đợt thử nghiệm.</p>
+ <div class="res">
+  <div class="meter"><b>≈40%</b><div class="bar"><i style="width:40%"></i></div><h3>Tiết kiệm nước tưới</h3><p>So với tưới cố định 2 lần/ngày, vì chỉ bơm khi đất thật sự khô.</p><span class="tag">Dự kiến (mô phỏng)</span></div>
+  <div class="meter"><b>≈80%</b><div class="bar"><i style="width:80%"></i></div><h3>Ít lần bật tắt quạt hơn</h3><p>Nhờ vùng trễ giữa ngưỡng bật và ngưỡng tắt, quạt và relay bền hơn.</p><span class="tag">Dự kiến (mô phỏng)</span></div>
+  <div class="meter"><b>Đang đo</b><div class="bar"><i style="width:0"></i></div><h3>Độ chính xác AI</h3><p>Đo trên tập ảnh kiểm thử trong đợt thực nghiệm tại nhà kính mô hình.</p><span class="tag">Đo khi kiểm thử</span></div>
+ </div>
+</div></section>
+
+<section class="band soft" id="nhom"><div class="wrap">
+ <div class="kick">Nhóm thực hiện</div><h2>Những người đứng sau GreenSync</h2>
+ <p class="lead">Trường THPT Hồ Thị Kỷ, Cà Mau · Mã nhóm STEM CK22</p>
+ <div class="team" id="team"></div>
+</div></section>
+
+<section class="band end"><div class="wrap">
+ <h2>Xem nhà kính đang chạy ngay lúc này</h2>
+ <p>Mở bảng điều khiển để xem nhiệt độ, độ ẩm, CO₂, trạng thái quạt, bơm, đèn và biểu đồ lịch sử.</p>
+ <div class="cta"><a class="btn pri" href="/#overview">Mở bảng điều khiển</a><a class="btn out" href="/#history">Xem lịch sử</a></div>
+</div></section>
+
+<footer><div class="wrap"><span>© 2026 GreenSync · Nhà kính xanh thông minh</span><span>Dự án Hội thi STEM tỉnh Cà Mau 2026</span></div></footer>
+
+<script>
+{
+const leaves=[
+ ['Khỏe mạnh','Lá xanh đều, không vết bệnh.','#4caf50',''],
+ ['Thối đen','Vết vàng hình chữ V từ mép lá, gân lá thâm đen.','#4caf50','<path d="M60 18l-26 30 26 4z" fill="#d9b23a"/><path d="M60 22l-20 26M60 30l-14 18" stroke="#1d1d1d" stroke-width="2.5"/>'],
+ ['Sương mai','Đốm vàng nhạt có góc cạnh, mặt dưới có lớp mốc xám.','#4caf50','<g fill="#e3d36a" opacity=".9"><rect x="44" y="40" width="12" height="10" rx="2"/><rect x="66" y="58" width="14" height="11" rx="2"/><rect x="50" y="74" width="11" height="9" rx="2"/></g>'],
+ ['Đốm lá Alternaria','Đốm nâu tròn, có vòng đồng tâm như bia bắn.','#4caf50','<g fill="none" stroke="#6b3d1f" stroke-width="2.5"><circle cx="50" cy="50" r="9"/><circle cx="50" cy="50" r="4"/><circle cx="74" cy="72" r="8"/><circle cx="74" cy="72" r="3"/></g><circle cx="50" cy="50" r="9" fill="#8a5a2b" opacity=".45"/><circle cx="74" cy="72" r="8" fill="#8a5a2b" opacity=".45"/>']
+];
+const leafSvg=(c,mark)=>`<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 110C20 100 12 60 22 34 32 12 52 8 60 10c8-2 28 2 38 24 10 26 2 66-38 76z" fill="${c}"/><path d="M60 110V20M60 50l-22-14M60 50l22-14M60 74l-26-14M60 74l26-14M60 96l-20-10M60 96l20-10" stroke="#e8f8df" stroke-width="2.5" fill="none" opacity=".8" stroke-linecap="round"/>${mark}</svg>`;
+document.getElementById('leaves').innerHTML=leaves.map(([t,d,c,m])=>`<div class="leaf">${leafSvg(c,m)}<h3>${t}</h3><p>${d}</p></div>`).join('');
+const team=[['Nguyễn Thanh Bình','Học sinh'],['Phạm Lê Nguyên','Học sinh'],['Trần Hoàng Khang','Học sinh'],['Nguyễn Thái Minh An','Giáo viên hướng dẫn']];
+const ini=n=>n.split(' ').slice(-1)[0][0];
+document.getElementById('team').innerHTML=team.map(([n,r])=>`<div class="mem"><div class="av">${ini(n)}</div><h3>${n}</h3><small>${r}</small></div>`).join('');
+}
+</script>
+</body>
+</html>

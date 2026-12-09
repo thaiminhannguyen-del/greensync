@@ -1,0 +1,15 @@
+{
+  "name": "greensync-netlify",
+  "private": true,
+  "version": "3.0.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "netlify dev",
+    "deploy": "netlify deploy --prod",
+    "test": "node --test worker/tests/*.test.mjs netlify/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
+    "@netlify/blobs": "^8.1.0"
+  }
+}

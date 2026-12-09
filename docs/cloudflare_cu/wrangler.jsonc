@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "greensync-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-13",
+  "vars": {
+    "SITE_ORIGIN": "https://REPLACE-WITH-YOUR-GREENSYNC.pages.dev",
+    "DEVICE_ID": "farm-01",
+    "ALLOW_REAL_OUTPUTS": "false"
+  },
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SUBSCRIPTIONS",
+      "id": "REPLACE_WITH_YOUR_PUSH_KV_NAMESPACE_ID"
+    },
+    {
+      "binding": "DEVICE_STATE",
+      "id": "REPLACE_WITH_YOUR_DEVICE_KV_NAMESPACE_ID"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MONITOR_STATE",
+        "class_name": "GreenSyncMonitor"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "monitor-v1",
+      "new_sqlite_classes": [
+        "GreenSyncMonitor"
+      ]
+    }
+  ]
+}

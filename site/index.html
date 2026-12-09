@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GreenSync | Nhà kính xanh thông minh</title>
+<meta content="GreenSync: Giám sát cảm biến và điều khiển nhà kính xanh thông minh trên điện thoại hoặc máy tính." name="description"/>
+<meta content="#176f39" name="theme-color"/>
+<meta content="yes" name="apple-mobile-web-app-capable"/>
+<meta content="GreenSync" name="apple-mobile-web-app-title"/>
+<meta content="default" name="apple-mobile-web-app-status-bar-style"/>
+<link href="manifest.webmanifest" rel="manifest"/>
+<link href="icons/apple-touch-icon-180.png" rel="apple-touch-icon" sizes="180x180"/>
+<link href="favicon.ico" rel="icon" type="image/x-icon"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+<link href="styles.css" rel="stylesheet"/><link href="v2.css" rel="stylesheet"/><link href="weather-panel.css" rel="stylesheet"/>
+<script defer="" src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"></script>
+<script defer="" src="farm-config.js"></script>
+<script defer="" src="ai-vision.js"></script>
+<script defer="" src="monitor-core.js"></script>
+<script defer="" src="monitor.js"></script>
+<link rel="stylesheet" href="monitor.css"/>
+<script defer="" src="scripts.js"></script>
+<script defer="" src="pwa.js"></script>
+<script defer="" src="push-config.js"></script><script defer="" src="v2-ui.js"></script><script defer="" src="weather-panel.js"></script><link rel="stylesheet" href="history.css"/><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/><script defer src="history.js"></script><link rel="stylesheet" href="gs3.css"/><script defer src="gs3.js"></script>
+</head>
+<body class="gs3">
+<a class="gs-skip" href="#mainContent">Bỏ qua tới nội dung</a>
+<header class="gs-top">
+<div class="gs-top__bar">
+<a class="gs-brand" href="#overview" data-nav-home><img alt="Logo GreenSync" class="brand__logo" src="icons/icon-192.png" width="40" height="40"/><span><strong>GreenSync</strong><small>Nhà kính xanh thông minh</small></span></a>
+<nav class="gs-nav" aria-label="Điều hướng GreenSync"><button type="button" class="gs-tab is-active" data-nav="overview" aria-controls="view-overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg><span>Tổng quan</span></button><button type="button" class="gs-tab" data-nav="control" aria-controls="view-control"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg><span>Điều khiển</span></button><button type="button" class="gs-tab" data-nav="monitor" aria-controls="view-monitor"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16"/><path d="m7 16 5-6 4 3 4-7"/></svg><span>Giám sát</span></button><button type="button" class="gs-tab" data-nav="history" aria-controls="view-history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 17V9m5 8V4m5 13v-6m5 6V7"/></svg><span>Lịch sử</span></button><button type="button" class="gs-tab" data-nav="settings" aria-controls="view-settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9 7 7m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Cài đặt</span></button><a class="gs-tab gs-tab--link" href="/gioi-thieu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-5-2-8-6-8-11a8 8 0 0 1 8-7 8 8 0 0 1 8 7c0 5-3 9-8 11z"/><path d="M12 21V9"/></svg><span>Giới thiệu</span></a></nav>
+<div class="gs-status">
+<button aria-controls="notificationDrawer" aria-expanded="false" aria-label="Mở thông báo" class="notification-trigger" id="openNotifications" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg><span class="notification-badge" hidden="" id="notificationBadge">0</span></button>
+<div aria-live="polite" class="status-chip status-chip--mqtt"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c6-6 14-6 20 0M5 12c4-4 10-4 14 0m-11 4c2-2 6-2 8 0"/></svg><span id="mqttConnectionStatus">Đang khởi tạo</span></div>
+<div class="status-chip gs-clock"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockValue">--:--:--</span></div>
+</div>
+</div>
+</header>
+<main class="dashboard-shell gs-main" id="mainContent">
+<div class="gs-safety" id="gsSafety" role="status" aria-live="polite">
+  <strong>TRẠNG THÁI KẾT NỐI</strong>
+  <span id="gsSafetyText">Mạch tham chiếu YOLO:UNO I²C: R2 đèn, R3 bơm tưới nước, R4 quạt, R1 máy bơm thuốc. Chờ firmware GS1 xác nhận trước khi mở khóa điều khiển.</span>
+</div>
+<section aria-label="Tổng quan" class="v2-view gs-view is-active" data-view="overview" id="view-overview">
+<header class="gs-hero gs-hero--home"><div class="gs-hero__copy"><p class="gs-kick">Nhà kính xanh thông minh · GS1</p><h2>Nhà kính hôm nay</h2><p>Số đo mới nhất từ YOLO UNO và trạng thái thiết bị. <span class="gs-updated">Cập nhật: <b data-mirror="lastUpdatedValue">--</b></span></p></div><div class="gs-live" aria-label="Số đo trực tiếp">
+ <div class="gs-live__tile"><span>Nhiệt độ</span><b data-mirror="temperatureValue">--°C</b></div>
+ <div class="gs-live__tile"><span>Độ ẩm không khí</span><b data-mirror="humidityValue">--%</b></div>
+ <div class="gs-live__tile"><span>Độ ẩm đất</span><b data-mirror="soilAverageValue">--%</b></div>
+ <div class="gs-live__tile"><span>CO₂</span><b data-mirror="co2PpmValue">-- ppm</b></div>
+ <div class="gs-live__dev"><span class="gs-chip" data-dev="lightControlStatus">Đèn · <em data-mirror="lightControlStatus">--</em></span><span class="gs-chip" data-dev="pumpControlStatus">Bơm · <em data-mirror="pumpControlStatus">--</em></span><span class="gs-chip" data-dev="fanControlStatus">Quạt · <em data-mirror="fanControlStatus">--</em></span></div>
+</div></header>
+<div class="gs-body">
+<div class="gs-section-title"><h3>Thời tiết ngoài trời</h3></div>
+<section class="gs-weather" id="gsWeather" aria-labelledby="gsWeatherTitle">
+  <div class="gs-weather__heading">
+    <div class="gs-weather__title"><span class="gs-weather__symbol" aria-hidden="true">🌦️</span><div>
+      <p class="v2-eyebrow">DỰ BÁO NGOÀI TRỜI · OPEN-METEO</p>
+      <h3 id="gsWeatherTitle">Dự báo thời tiết</h3>
+      <p id="gsWeatherLocation" class="gs-weather__muted">Cà Mau · dự báo tham khảo</p>
+    </div></div>
+    <div class="gs-weather__actions">
+      <span class="gs-weather__timestamp" id="gsWeatherUpdated">Đang kết nối dịch vụ dự báo...</span>
+      <button id="gsWeatherRefresh" class="gs-weather__refresh" type="button" aria-label="Làm mới dự báo thời tiết">↻ Cập nhật</button>
+    </div>
+  </div>
+  <div class="gs-weather__lead">
+    <div><strong id="gsWeatherSummary">Đang tải dự báo thời tiết</strong>
+      <p id="gsWeatherDescription">Dữ liệu thời tiết ngoài trời, không phải số đo cảm biến nhà kính.</p></div>
+    <span class="gs-weather__source">Nguồn: Open-Meteo</span>
+  </div>
+  <div class="gs-weather__metrics" aria-label="Chỉ số dự báo">
+    <div class="gs-weather__metric"><span>🌡️ Nhiệt độ ngoài trời</span><strong id="gsWeatherTemperature">--°C</strong><small id="gsWeatherRange">Chưa có dữ liệu</small></div>
+    <div class="gs-weather__metric"><span>🌧️ Mưa trong 6 giờ</span><strong id="gsWeatherRain">--%</strong><small id="gsWeatherRainAmount">Chưa có dữ liệu</small></div>
+    <div class="gs-weather__metric"><span>💨 Gió giật dự báo</span><strong id="gsWeatherWind">-- km/h</strong><small>Giá trị lớn nhất 6 giờ tới</small></div>
+  </div>
+  <div class="gs-weather__details">
+    <div class="gs-weather__subhead"><h4>Diễn biến các giờ tới</h4><span>Tự cập nhật định kỳ</span></div>
+    <div class="gs-weather__hourly" id="gsWeatherHourly" aria-label="Dự báo theo giờ"><p class="gs-weather__muted">Đang tải...</p></div>
+  </div>
+  <div class="gs-weather__alerts" aria-live="polite">
+    <div class="gs-weather__subhead"><h4>🔔 Thông báo thời tiết</h4><span id="gsWeatherAlertCount">Chưa có cảnh báo</span></div>
+    <div id="gsWeatherAlerts"><p class="gs-weather__muted">Đang kiểm tra dự báo.</p></div>
+  </div>
+  <p class="gs-weather__disclaimer">Chỉ cảnh báo và đề xuất. Dự báo thời tiết không tự kích hoạt bơm, quạt hoặc đèn.</p>
+</section>
+
+<div class="gs-section-title"><h3>Thông số môi trường</h3><button class="gs-textlink" type="button" data-go="monitor">Xem biểu đồ →</button></div>
+<details class="panel sensors-panel collapsible-panel" data-original-panel="sensors" open="">
+<summary class="panel__header panel__summary">
+<h2>Cảm biến</h2>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</summary>
+<div class="panel__content">
+<div aria-label="Thông số môi trường" class="metric-grid">
+<article class="metric-card" data-metric="temperature">
+<div class="metric-card__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Z"></path><path d="M12 8v10"></path></svg></div>
+<div class="metric-card__body">
+<p>Nhiệt độ</p>
+<h2 id="temperatureValue">--<span>°C</span></h2>
+<div class="metric-card__bar"><span id="temperatureGauge"></span></div>
+<strong id="temperatureStatus">Chưa có dữ liệu</strong>
+</div>
+</article>
+<article class="metric-card" data-metric="humidity">
+<div class="metric-card__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2s-7 8-7 12a7 7 0 0 0 14 0c0-4-7-12-7-12Z"></path></svg></div>
+<div class="metric-card__body">
+<p>Độ ẩm không khí</p>
+<h2 id="humidityValue">--<span>%</span></h2>
+<div class="metric-card__bar"><span id="humidityGauge"></span></div>
+<strong id="humidityStatus">Chưa có dữ liệu</strong>
+</div>
+</article>
+<article class="metric-card" data-metric="light">
+<div class="metric-card__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg></div>
+<div class="metric-card__body">
+<p>Ánh sáng</p>
+<h2 id="lightValue">--<span>%</span></h2>
+<div class="metric-card__bar"><span id="lightGauge"></span></div>
+<strong id="lightStatus">Chưa có dữ liệu</strong>
+</div>
+</article>
+<article class="metric-card" data-metric="soil">
+<div class="metric-card__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 22v-9"></path><path d="M12 16c-4 0-8-2-8-9 5 0 8 2 8 9ZM12 12c0-4 2-7 8-8 0 5-2 8-8 8Z"></path></svg></div>
+<div class="metric-card__body">
+<p>Độ ẩm đất</p>
+<h2 id="soilAverageValue">--<span>%</span></h2>
+<div class="metric-card__bar"><span id="soilGauge"></span></div>
+<strong id="soilStatus">Chưa có dữ liệu</strong>
+</div>
+</article>
+<article class="metric-card" data-metric="co2">
+<div class="metric-card__icon"><i class="fa-solid fa-wind" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Nồng độ CO₂</p><h2 id="co2PpmValue">--<span> ppm</span></h2>
+<strong id="co2PpmStatus">Chưa có dữ liệu ACD1100</strong></div></article>
+<article class="metric-card" data-metric="lux">
+<div class="metric-card__icon"><i class="fa-regular fa-sun" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Ánh sáng đo trực tiếp</p><h2 id="lightLuxValue">--<span> lux</span></h2>
+<strong id="lightLuxStatus">VEML6040: chờ dữ liệu</strong></div></article>
+</div>
+</div>
+</details>
+<div class="v2-overview-bottom">
+<section class="v2-insight-card"><div class="v2-insight-card__head"><div class="v2-insight-icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 22v-9"></path><path d="M12 16c-4 0-8-2-8-9 5 0 8 2 8 9ZM12 12c0-4 2-7 8-8 0 5-2 8-8 8Z"></path></svg></div><div><h3>Tình trạng nhà vườn</h3><p>Một đầu dò độ ẩm đất tại A0; không lắp khu B</p></div></div><div class="v2-insight-rows"><div><span>Độ ẩm đất khu A</span><strong id="summarySoilOne">--%</strong></div><div><span>Khu B (không lắp)</span><strong id="summarySoilTwo">--%</strong></div><div><span>Dữ liệu lần cuối</span><strong id="summaryUpdated">--</strong></div></div><button class="v2-link-button" data-go="monitor" type="button">Xem biểu đồ chi tiết <svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 12h16m-7-7 7 7-7 7"></path></svg></button></section>
+<section class="v2-insight-card v2-insight-card--alerts"><div class="v2-insight-card__head"><div class="v2-insight-icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"></path><path d="M10 21h4"></path></svg></div><div><h3>Cảnh báo gần đây</h3><p>Những thông tin cần chú ý</p></div></div><div class="v2-overview-alerts" id="overviewAlerts"><p class="v2-empty">Hiện chưa có cảnh báo mới.</p></div></section>
+</div>
+<details class="panel pwa-panel collapsible-panel" data-original-panel="pwa" id="huongdan">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">HƯỚNG DẪN</p>
+<h2>Cài GreenSync thành ứng dụng</h2>
+</div>
+<svg aria-hidden="true" class="panel__chevron" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</summary>
+<div class="panel__content">
+<div class="pwa-install-header">
+<img alt="Biểu tượng GreenSync" class="pwa-install-header__icon" height="76" loading="lazy" src="icons/icon-192.png" width="76"/>
+<div>
+<h3>GreenSync trên màn hình chính</h3>
+<p>Thêm ứng dụng nhà kính xanh thông minh lên điện thoại, mở nhanh như ứng dụng bình thường. Không cần tải APK.</p>
+</div>
+</div>
+
+<div class="pwa-guide-grid">
+<section aria-labelledby="pwaAndroidTitle" class="pwa-guide-card">
+<h3 id="pwaAndroidTitle"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect height="12" rx="2" width="12" x="6" y="6"></rect><path d="M9 6 7 3m8 3 2-3M9 18v3m6-3v3"></path></svg> Android (Chrome)</h3>
+<ol>
+<li>Mở website GreenSync bằng Chrome trên điện thoại.</li>
+<li>Chạm menu <strong>⋮</strong> của Chrome ở góc màn hình.</li>
+<li>Chọn <strong>Cài ứng dụng</strong> hoặc <strong>Thêm vào màn hình chính</strong>, rồi xác nhận.</li>
+</ol>
+</section>
+<section aria-labelledby="pwaIphoneTitle" class="pwa-guide-card">
+<h3 id="pwaIphoneTitle"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 8c-4-4-9 0-8 6 1 5 4 7 7 6 1-1 3-1 4 0 3 1 6-3 6-8-2 0-4-3-9-4Z"></path><path d="M12 7c0-4 3-5 5-5-1 3-3 5-5 5Z"></path></svg> iPhone (Safari)</h3>
+<ol>
+<li>Mở GreenSync bằng ứng dụng <strong>Safari</strong>.</li>
+<li>Chạm <strong>Chia sẻ</strong> (có thể nằm trong menu Trang), rồi chọn <strong>Thêm vào Màn hình chính</strong>.</li>
+<li>Bật <strong>Mở dưới dạng ứng dụng web</strong> nếu có, sau đó chạm <strong>Thêm</strong>.</li>
+</ol>
+</section>
+</div>
+<p class="pwa-guide-note"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"></circle><path d="M12 11v6m0-10v.5"></path></svg> Việc cài PWA yêu cầu website chạy bằng HTTPS (hoặc localhost khi thử nghiệm). Giao diện có thể mở lại từ bộ nhớ đệm sau lần tải đầu, nhưng cảm biến trực tiếp, MQTT, camera và điều khiển YOLO UNO vẫn cần kết nối mạng.</p>
+</div>
+</details>
+
+</div>
+</section>
+<section aria-label="Điều khiển" class="v2-view gs-view" data-view="control" hidden="" id="view-control">
+<header class="gs-hero "><div class="gs-hero__copy"><p class="gs-kick">Quản lý thiết bị</p><h2>Điều khiển</h2><p>Chọn chế độ, bật tắt đèn, bơm, quạt, cửa và đặt lịch tưới cho YOLO UNO.</p></div><svg class="gs-hero__art" viewBox="0 0 400 160" aria-hidden="true"><g fill="none" stroke="#7fe39c" stroke-opacity=".35" stroke-width="2"><path d="M120 160V80l120-50 120 50v80"/><path d="M240 30v130M180 55v105M300 55v105M120 120h240"/></g><g fill="#00a13a" fill-opacity=".6"><circle cx="150" cy="150" r="13"/><circle cx="195" cy="150" r="13"/><circle cx="240" cy="150" r="13"/><circle cx="285" cy="150" r="13"/><circle cx="330" cy="150" r="13"/></g><circle cx="372" cy="28" r="15" fill="#f4b400"/></svg></header>
+<div class="gs-body">
+<div class="v2-callout"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10"></circle><path d="M12 11v6m0-10v.5"></path></svg><p><strong>Lưu ý:</strong> Chọn đúng chế độ YOLO UNO tự động hoặc IoT thủ công trước khi điều khiển thiết bị. Chỉ thay đổi cấu hình trên hệ thống thật khi đã kết nối.</p></div>
+<div class="v2-control-grid"><details class="panel controls-panel collapsible-panel" data-original-panel="controls" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">IOT</p>
+<h2>Điều khiển thiết bị</h2>
+</div>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</summary>
+<div class="panel__content">
+<div aria-label="Chế độ vận hành" class="mode-switch" role="group">
+<button data-mode="esp-auto" id="modeEspAuto" type="button">YOLO UNO tự động</button>
+<button data-mode="iot-manual" id="modeIotManual" type="button">IoT thủ công</button>
+</div>
+<div class="device-list">
+<div class="device-row" data-device="light">
+<div class="device-row__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9 18h6m-5 3h4M8 15c-1-2-4-4-4-8a8 8 0 0 1 16 0c0 4-3 6-4 8l-1 3H9Z"></path></svg></div>
+<div>
+<h3>Đèn trồng cây</h3>
+<p id="lightControlStatus">Tắt</p>
+</div>
+<label class="switch">
+<input aria-label="Bật/tắt đèn trồng cây" id="lightToggle" type="checkbox"/>
+<span></span>
+</label>
+</div>
+<div class="device-row" data-device="pump">
+<div class="device-row__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 20V9h10V6H9V3h8v6h3v5H7v6"></path><path d="M18 17s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4Z"></path></svg></div>
+<div>
+<h3>Bơm tưới nước</h3>
+<p id="pumpControlStatus">Tắt</p>
+</div>
+<label class="switch">
+<input aria-label="Bật/tắt bơm tưới nước" id="pumpToggle" type="checkbox"/>
+<span></span>
+</label>
+</div>
+<div class="device-row" data-device="ricePump">
+<div class="device-row__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 20V9h10V6H9V3h8v6h3v5H7v6"></path><path d="M18 17s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4Z"></path></svg></div>
+<div>
+<h3>Máy bơm thuốc (R1)</h3>
+<p id="ricePumpControlStatus">Chưa xác nhận</p>
+</div>
+<label class="switch">
+<input aria-label="Bật/tắt máy bơm thuốc" id="ricePumpToggle" type="checkbox" disabled=""/>
+<span></span>
+</label>
+</div>
+<div class="device-row" data-device="fan">
+<div class="device-row__icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="2"></circle><path d="M12 10c-3-9 6-10 8-5 1 4-3 5-6 7 8-3 10 7 5 9-4 2-7-1-7-6 0 8-9 9-10 4-1-5 4-7 8-7-8 1-8-8-3-10 4-2 5 4 5 8Z"></path></svg></div>
+<div>
+<h3>Quạt điều hòa</h3>
+<p id="fanControlStatus">Tắt</p>
+</div>
+<label class="switch">
+<input aria-label="Bật/tắt quạt điều hòa" id="fanToggle" type="checkbox"/>
+<span></span>
+</label>
+</div>
+</div>
+<section class="panel door-control-panel" aria-labelledby="doorControlTitle">
+  <p class="panel__eyebrow">THÔNG GIÓ NHÀ KÍNH</p>
+  <h2 id="doorControlTitle">Cửa nhà kính · Servo D12</h2>
+  <p class="configuration-hint">0° là đóng, 90° là mở. Khi bật đồng bộ, cửa mở cùng lúc quạt bật và đóng khi quạt tắt theo ngưỡng nhiệt độ trên YOLO UNO.</p>
+  <label class="automation-toggle"><span>Đồng bộ cửa với quạt</span><input id="doorSyncToggle" type="checkbox"/></label>
+  <div class="door-manual-actions"><button id="doorOpenButton" class="secondary-button" type="button" disabled>Mở cửa · 90°</button><button id="doorCloseButton" class="secondary-button" type="button" disabled>Đóng cửa · 0°</button></div>
+  <p id="doorStatus" class="configuration-hint" role="status">Chưa nhận trạng thái cửa.</p>
+</section>
+</div>
+</details><details class="panel automation-panel collapsible-panel" data-original-panel="automation" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">TỰ ĐỘNG HÓA</p>
+<h2>Luật vận hành trên web</h2>
+</div>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="m6 15 6-6 6 6"></path>
+</svg>
+</summary>
+<div class="panel__content">
+<div class="automation-list">
+<label class="automation-toggle">
+<span><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg> Bật đèn khi thiếu sáng</span>
+<input id="autoLightToggle" type="checkbox"/>
+</label>
+<div class="range-row">
+<label for="lightOnThreshold">Bật dưới <strong id="lightOnThresholdValue">50%</strong></label>
+<input id="lightOnThreshold" max="100" min="0" step="1" type="range"/>
+</div>
+<div class="range-row">
+<label for="lightOffThreshold">Tắt trên <strong id="lightOffThresholdValue">85%</strong></label>
+<input id="lightOffThreshold" max="100" min="0" step="1" type="range"/>
+</div>
+<label class="automation-toggle">
+<span><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M4 20V9h10V6H9V3h8v6h3v5H7v6"></path><path d="M18 17s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4Z"></path></svg> Tưới khi đất khô</span>
+<input id="autoPumpToggle" type="checkbox"/>
+</label>
+<div class="range-row">
+<label for="soilDryThreshold">Đất dưới <strong id="soilDryThresholdValue">50%</strong></label>
+<input id="soilDryThreshold" max="100" min="0" step="5" type="range"/>
+</div>
+<label class="compact-input">
+<span>Thời gian tưới</span>
+<input id="pumpDurationSeconds" max="60" min="1" step="1" type="number"/>
+<em>giây</em>
+</label>
+<label class="automation-toggle">
+<span><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="2"></circle><path d="M12 10c-3-9 6-10 8-5 1 4-3 5-6 7 8-3 10 7 5 9-4 2-7-1-7-6 0 8-9 9-10 4-1-5 4-7 8-7-8 1-8-8-3-10 4-2 5 4 5 8Z"></path></svg> Bật quạt điều hòa</span>
+<input id="autoFanToggle" type="checkbox"/>
+</label>
+<div class="range-row">
+<label for="fanOnThreshold">Bật từ <strong id="fanOnThresholdValue">30°C</strong></label>
+<input id="fanOnThreshold" max="45" min="15" step="1" type="range"/>
+</div>
+<div class="range-row">
+<label for="fanOffThreshold">Tắt dưới <strong id="fanOffThresholdValue">25°C</strong></label>
+<input id="fanOffThreshold" max="40" min="10" step="1" type="range"/>
+</div>
+</div>
+</div>
+</details></div>
+<div class="v2-section-label"><div><p class="v2-eyebrow">LỊCH VẬN HÀNH</p><h3>Tưới tự động thông minh</h3></div></div>
+<details class="panel irrigation-panel collapsible-panel" data-original-panel="irrigation" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">LỊCH TƯỚI</p>
+<h2>Tưới tự động trên YOLO UNO</h2>
+</div>
+<svg aria-hidden="true" class="panel__chevron" fill="none" height="24" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</summary>
+<div class="panel__content">
+<p class="irrigation-hint">Chọn cách tưới, lưu xuống YOLO UNO rồi bật “YOLO UNO tự động”. Sau khi ESP xác nhận, bạn có thể đóng web.</p>
+<form class="irrigation-form" id="irrigationForm">
+<div aria-label="Cách tưới tự động" class="irrigation-pills" role="group">
+<button aria-pressed="true" data-irrigation-mode="moisture" type="button">Theo độ ẩm</button>
+<button aria-pressed="false" data-irrigation-mode="schedule" type="button">Theo lịch</button>
+</div>
+<p class="irrigation-hint" id="irrigationMoistureHint">ESP tưới khi một trong hai cảm biến đất chạm ngưỡng. Ngưỡng độ ẩm và thời gian tưới dùng các thông số ở phần trên.</p>
+<div hidden="" id="irrigationScheduleFields">
+<p class="irrigation-label">Ngày tưới</p>
+<div aria-label="Ngày tưới trong tuần" class="irrigation-pills" id="irrigationDays" role="group">
+<button aria-pressed="true" data-irrigation-day="all" type="button">Mỗi ngày</button>
+<button aria-pressed="true" data-irrigation-day="0" type="button">T2</button>
+<button aria-pressed="true" data-irrigation-day="1" type="button">T3</button>
+<button aria-pressed="true" data-irrigation-day="2" type="button">T4</button>
+<button aria-pressed="true" data-irrigation-day="3" type="button">T5</button>
+<button aria-pressed="true" data-irrigation-day="4" type="button">T6</button>
+<button aria-pressed="true" data-irrigation-day="5" type="button">T7</button>
+<button aria-pressed="true" data-irrigation-day="6" type="button">CN</button>
+</div>
+<p class="irrigation-label">Các mốc tưới · Giờ Việt Nam (UTC+7)</p>
+<div class="irrigation-slots" id="irrigationSlots"></div>
+<button class="irrigation-add" id="addIrrigationSlot" type="button">+ Thêm mốc giờ</button>
+<p class="irrigation-hint">Mỗi mốc chạy một lần trong ngày đã chọn. Mốc trùng lúc bơm đang tưới sẽ được bỏ qua; lịch đã qua không tưới bù.</p>
+</div>
+<div class="irrigation-actions">
+<button class="irrigation-save" type="submit">Lưu xuống YOLO UNO</button>
+<button id="activateEspIrrigation" type="button">Bật YOLO UNO tự động</button>
+</div>
+<p aria-live="polite" class="esp-irrigation-mode-status" id="espIrrigationModeStatus" role="status">Chưa có xác nhận chế độ từ YOLO UNO.</p>
+<p aria-live="polite" class="irrigation-hint" id="irrigationStatus" role="status">Chưa nhận cấu hình từ YOLO UNO.</p>
+</form>
+</div>
+</details>
+
+</div>
+</section>
+<section aria-label="Giám sát" class="v2-view gs-view" data-view="monitor" hidden="" id="view-monitor">
+<header class="gs-hero "><div class="gs-hero__copy"><p class="gs-kick">Dữ liệu và hình ảnh</p><h2>Giám sát</h2><p>Biểu đồ môi trường, camera AI nhận diện bệnh lá và nhật ký cảnh báo.</p></div><svg class="gs-hero__art" viewBox="0 0 400 160" aria-hidden="true"><g fill="none" stroke="#7fe39c" stroke-opacity=".35" stroke-width="2"><path d="M120 160V80l120-50 120 50v80"/><path d="M240 30v130M180 55v105M300 55v105M120 120h240"/></g><g fill="#00a13a" fill-opacity=".6"><circle cx="150" cy="150" r="13"/><circle cx="195" cy="150" r="13"/><circle cx="240" cy="150" r="13"/><circle cx="285" cy="150" r="13"/><circle cx="330" cy="150" r="13"/></g><circle cx="372" cy="28" r="15" fill="#f4b400"/></svg></header>
+<div class="gs-body">
+<details class="panel panel--wide environment-panel collapsible-panel" data-original-panel="environment" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">GIÁM SÁT CÂY TRỒNG</p>
+<h2>Môi trường nhà vườn</h2>
+</div>
+<div class="panel__header-actions">
+<button aria-label="Tạo dữ liệu demo" class="icon-button" hidden="" id="simulateDataButton" title="Tạo dữ liệu demo" type="button">
+<i class="fa-solid fa-wand-magic-sparkles"></i>
+</button>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</div>
+</summary>
+<div class="panel__content">
+<div class="sensor-split">
+<div class="sensor-list">
+<div class="sensor-row">
+<span><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 4C9 4 4 9 4 15a5 5 0 0 0 5 5c6 0 11-5 11-16Z"></path><path d="M4 20c2-5 6-8 12-11"></path></svg> Trạng thái cây</span>
+<strong id="cropConditionValue">Đang chờ dữ liệu</strong>
+</div>
+<div class="sensor-row">
+<span><i class="fa-solid fa-mound"></i> Tình trạng đất</span>
+<strong id="soilConditionValue">Chưa có dữ liệu</strong>
+</div>
+<!-- Keep original sensor IDs for the existing overview mirror; do not display two soil zones. -->
+<span class="gs-soil-data-source" hidden aria-hidden="true" id="soilOneValue">--%</span>
+<span class="gs-soil-data-source" hidden aria-hidden="true" id="soilTwoValue">--%</span>
+<div class="sensor-row">
+<span><i class="fa-solid fa-tower-broadcast"></i> Cập nhật</span>
+<strong id="lastUpdatedValue">--</strong>
+</div>
+</div>
+<div aria-label="Biểu đồ môi trường" class="chart-panel">
+<div class="chart-panel__legend">
+<span><i style="background:#dc2626"></i>Nhiệt độ</span>
+<span><i style="background:#2563eb"></i>Không khí</span>
+<span><i style="background:#f59e0b"></i>Ánh sáng</span>
+<span><i style="background:#16a34a"></i>Đất</span>
+</div>
+<canvas height="210" id="environmentChart"></canvas>
+</div>
+</div>
+</div>
+</details>
+<div class="v2-monitor-grid"><details class="panel camera-panel collapsible-panel" data-original-panel="camera" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">CAMERA</p>
+<h2>Giám sát từ xa</h2>
+</div>
+<div class="panel__header-actions">
+<span class="camera-badge" id="cameraStatus">Chưa đặt IP</span>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</div>
+</summary>
+<div class="panel__content">
+<div class="gs-camera-linkbox">
+  <div class="gs-camera-frame"><img id="cameraPreview" alt="Ảnh camera vừa được AI phân tích" hidden/><div id="cameraEmpty"><i class="fa-solid fa-video"></i><p>Chưa có khung ảnh mới</p></div></div>
+  <h3>Màn hình Camera AI</h3>
+  <div class="gs-monitor-actions"><button class="primary-button" id="cameraStart" type="button">Kiểm tra / chạy AI</button><button class="secondary-button" id="cameraStop" type="button" disabled>Dừng</button></div><p id="cameraAnalysisStatus" class="configuration-hint" role="status">Nhập IP trong Cài đặt rồi kiểm tra kết nối.</p>
+  <p id="cameraIpText" class="configuration-hint">Nhập IP camera để mở video trực tiếp.</p>
+  <a class="primary-button gs-camera-link" id="cameraOpenStream" target="_blank" rel="noopener noreferrer" aria-disabled="true"><i class="fa-solid fa-video"></i> Xem video trực tiếp</a>
+  <a class="gs-camera-link secondary-button" id="cameraOpenPage" target="_blank" rel="noopener noreferrer" aria-disabled="true">Mở trang AI Camera <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+  <button class="secondary-button" type="button" data-settings="camera">Cài đặt IP camera</button>
+  <p class="configuration-hint">Ảnh được cập nhật từ khung hình thật đang phân tích. Nếu HTTP/CORS bị chặn, chạy trạm Camera nội bộ đi kèm; giữ trạm mở để nhận diện liên tục.</p>
+</div>
+</div>
+</details>
+<section aria-labelledby="v2AiTitle" class="panel v2-ai-panel" id="aiVisionPanel" data-status="no_data">
+<div class="v2-ai-panel__top"><div><p class="panel__eyebrow">AI VISION · TEACHABLE MACHINE</p><h2 id="v2AiTitle">Nhận diện bệnh cây</h2></div><span class="v2-soon-tag">Ngưỡng &gt; 90%</span></div>
+<div class="gs-ai-result gs-ai-single" aria-live="polite"><div><strong id="aiVisionState"></strong></div><strong id="aiVisionConfidence"></strong><div id="aiTopTrack" class="gs-ai-track" hidden><span id="aiTopMeter"></span></div></div>
+<p class="configuration-hint">Chỉ hiển thị nhãn có độ tin cậy cao nhất. AI chỉ cảnh báo với nhãn đã chọn và độ tin cậy &gt; 90%; không điều khiển relay.</p>
+<p id="aiVisionSource" class="configuration-hint"></p><p class="configuration-hint"><a id="aiModelLink" href="https://teachablemachine.withgoogle.com/models/QaF13FUWm/" target="_blank" rel="noopener noreferrer">Mô hình AI của GreenSync</a> · Kết quả AI chỉ để tham khảo.</p></section>
+</div>
+<details class="panel alerts-panel collapsible-panel" data-original-panel="alerts" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">NHẬT KÝ</p>
+<h2>Cảnh báo &amp; sự kiện</h2>
+</div>
+<div class="panel__header-actions">
+<button aria-label="Xóa nhật ký" class="icon-button" id="clearAlertsButton" title="Xóa nhật ký" type="button">
+<i class="fa-solid fa-trash-can"></i>
+</button>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</div>
+</summary>
+<div class="panel__content">
+<div aria-label="Chọn ngày nhật ký" class="alert-date-controls">
+<button aria-label="Ngày trước" class="icon-button" id="alertPrevDayButton" title="Ngày trước" type="button">
+<i class="fa-solid fa-chevron-left"></i>
+</button>
+<input aria-label="Ngày nhật ký" id="alertDateInput" type="date"/>
+<button class="primary-button" id="alertTodayButton" type="button">
+<i class="fa-regular fa-calendar-check"></i>
+<span>Hôm nay</span>
+</button>
+<button aria-label="Ngày sau" class="icon-button" id="alertNextDayButton" title="Ngày sau" type="button">
+<i class="fa-solid fa-chevron-right"></i>
+</button>
+</div>
+<div aria-live="polite" class="alerts-list" id="alertsList"></div>
+</div>
+</details>
+
+</div>
+</section>
+<section aria-label="Lịch sử" class="v2-view gs-view" data-view="history" hidden="" id="view-history">
+<header class="gs-hero "><div class="gs-hero__copy"><p class="gs-kick">Phân tích dữ liệu</p><h2>Lịch sử môi trường</h2><p>Dữ liệu được YOLO UNO gửi mỗi phút và lưu trên máy chủ, kể cả khi website đóng.</p></div><svg class="gs-hero__art" viewBox="0 0 400 160" aria-hidden="true"><g fill="none" stroke="#7fe39c" stroke-opacity=".35" stroke-width="2"><path d="M120 160V80l120-50 120 50v80"/><path d="M240 30v130M180 55v105M300 55v105M120 120h240"/></g><g fill="#00a13a" fill-opacity=".6"><circle cx="150" cy="150" r="13"/><circle cx="195" cy="150" r="13"/><circle cx="240" cy="150" r="13"/><circle cx="285" cy="150" r="13"/><circle cx="330" cy="150" r="13"/></g><circle cx="372" cy="28" r="15" fill="#f4b400"/></svg></header>
+<div class="gs-body">
+<section class="panel"><h2>Nhà kính</h2><form id="gsHistoryAuth"><label>MQTT Username<input id="gsHistoryUser" autocomplete="username" required maxlength="100" value="greensync" readonly aria-readonly="true"></label><button>Kết nối</button><button type="button" id="gsHistoryLogout" class="secondary">Ngắt xem lịch sử</button></form><p class="muted">Username cố định: greensync. Dùng quyền giám sát GreenSync hiện có.</p><p id="gsHistoryStatus" role="status" aria-live="polite">Chưa kết nối.</p></section>
+<section class="panel gs-history-overview"><div class="heading"><div><small>TOÀN CẢNH NHÀ KÍNH</small><h2>Biểu đồ tổng quan</h2></div><span id="gsHistoryOverviewLatest" class="muted">Chưa có dữ liệu</span></div><div class="filters"><label>Khoảng thời gian<select id="gsHistoryHours"><option value="12">12 giờ</option><option value="24" selected>24 giờ</option><option value="48">48 giờ</option><option value="72">3 ngày</option><option value="120">5 ngày</option><option value="168">7 ngày</option></select></label></div><div id="gsHistorySummary" aria-label="Biểu đồ cột tổng quan môi trường" role="img"></div><p id="gsHistorySummaryStatus" class="muted">Mức quy đổi 0–100; giá trị trung bình và đơn vị thật hiển thị dưới từng cột.</p></section>
+<section class="panel"><div class="heading"><div><small>PHÂN TÍCH DỮ LIỆU</small><h2>Biểu đồ chi tiết</h2></div><span id="gsHistoryLatest" class="muted">Chưa có dữ liệu</span></div><div class="filters"><label>Cảm biến<select id="gsHistoryMetric"><option value="temperature">Nhiệt độ</option><option value="humidity">Độ ẩm không khí</option><option value="soilOne">Độ ẩm đất</option><option value="lightLux">Ánh sáng (lux)</option><option value="light">Ánh sáng tương đối</option><option value="co2Ppm">CO₂</option></select></label></div><div class="stats"><div><small>Trung bình</small><strong id="gsHistoryAvg">—</strong></div><div><small>Thấp nhất</small><strong id="gsHistoryMin">—</strong></div><div><small>Cao nhất</small><strong id="gsHistoryMax">—</strong></div><div><small>Mẫu hợp lệ</small><strong id="gsHistoryCount">—</strong></div></div><div id="gsHistoryChart" aria-label="Biểu đồ chi tiết lịch sử cảm biến" role="img"></div><p id="gsHistoryResolution" class="muted">Giãn cách điểm tự động · tự làm mới mỗi 3 phút.</p><div class="actions"><button id="gsHistoryReload">Cập nhật ngay</button><button id="gsHistoryExport" class="secondary">Xuất CSV</button></div></section>
+<p class="muted">Lịch sử giữ 8 ngày. Dữ liệu trực tiếp được gửi từ YOLO UNO mỗi phút, không phụ thuộc website đang mở. Camera AI vẫn cần Camera Station hoặc trình duyệt xử lý ảnh hoạt động riêng. Các khoảng mất dữ liệu để trống, không nội suy. Giờ hiển thị: Việt Nam (UTC+7).</p>
+
+</div>
+</section>
+<section aria-label="Cài đặt" class="v2-view gs-view" data-view="settings" hidden="" id="view-settings">
+<header class="gs-hero "><div class="gs-hero__copy"><p class="gs-kick">Cấu hình hệ thống</p><h2>Cài đặt</h2><p>Kết nối MQTT OhStem, mô hình AI, email, thông báo và các kênh nâng cao.</p></div><svg class="gs-hero__art" viewBox="0 0 400 160" aria-hidden="true"><g fill="none" stroke="#7fe39c" stroke-opacity=".35" stroke-width="2"><path d="M120 160V80l120-50 120 50v80"/><path d="M240 30v130M180 55v105M300 55v105M120 120h240"/></g><g fill="#00a13a" fill-opacity=".6"><circle cx="150" cy="150" r="13"/><circle cx="195" cy="150" r="13"/><circle cx="240" cy="150" r="13"/><circle cx="285" cy="150" r="13"/><circle cx="330" cy="150" r="13"/></g><circle cx="372" cy="28" r="15" fill="#f4b400"/></svg></header>
+<div class="gs-body">
+<div class="v2-settings-grid">
+<details class="panel iot-panel collapsible-panel" data-original-panel="iot" open="">
+<summary class="panel__header panel__summary">
+<div>
+<p class="panel__eyebrow">MQTT</p>
+<h2>Kết nối</h2>
+</div>
+<div class="panel__header-actions">
+<button aria-label="Kết nối lại MQTT" class="icon-button" id="reconnectMqttButton" title="Kết nối lại" type="button">
+<i class="fa-solid fa-plug-circle-bolt"></i>
+</button>
+<svg aria-hidden="true" class="panel__chevron" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="m6 15 6-6 6 6"></path></svg>
+</div>
+</summary>
+<div class="panel__content">
+<p class="configuration-hint" id="connectionHint"></p>
+<button class="primary-button" data-settings="connection" type="button">Cấu hình kết nối</button>
+<div aria-label="Ánh xạ topic hiện tại" class="topic-map" id="topicMap"></div>
+</div>
+</details>
+<section class="panel gs-notify-panel" aria-labelledby="gsModelTitle"><p class="panel__eyebrow">AI · TEACHABLE MACHINE</p><h2 id="gsModelTitle">Mô hình Camera AI</h2><label for="modelUrl">Link mô hình Teachable Machine</label><input id="modelUrl" class="gs-monitor-input" type="url" maxlength="250" autocomplete="off" spellcheck="false" value="https://teachablemachine.withgoogle.com/models/QaF13FUWm/"/><button id="modelSave" class="primary-button" type="button">Lưu và cập nhật mô hình AI</button><p id="modelStatus" class="configuration-hint" role="status">Dùng link Image Model đã xuất bản. Bấm cập nhật lại khi huấn luyện lại, kể cả link không đổi.</p><p id="modelLabelCount" class="configuration-hint"></p><h3>Nhãn cần gửi cảnh báo</h3><div id="modelAlerts" class="gs-model-alerts"></div><button id="modelSaveAlerts" class="secondary-button" type="button" disabled>Lưu nhãn cảnh báo</button><p class="configuration-hint">Nhãn mới mặc định không gửi cảnh báo đến khi được chọn.</p><h3>Tên tiếng Việt</h3><p class="configuration-hint">Nhãn gốc dùng để nhận diện; tên tiếng Việt dùng trên giao diện và thông báo. Có thể sửa tên dịch.</p><div id="modelNames" class="gs-model-names"></div><div class="gs-monitor-actions"><button id="modelSaveNames" class="secondary-button" type="button" disabled>Lưu tên hiển thị</button><button id="modelTranslate" class="secondary-button" type="button" disabled>Dịch lại nhãn chưa dịch</button></div><p id="modelTranslationStatus" role="status" class="configuration-hint"></p></section>
+<section class="panel gs-notify-panel" aria-labelledby="gsNotifyTitle"><p class="panel__eyebrow">EMAIL · GREENSYNC</p><h2 id="gsNotifyTitle">Thông báo email</h2><p class="configuration-hint">Nhập email nhận thông báo; để trống và lưu để tắt. Cài đặt riêng trên trình duyệt này. Có thể đăng ký nhiều người nhận; cùng email sẽ chỉ nhận một thư.</p><button id="monitorUnlock" class="secondary-button" type="button">Kết nối quyền giám sát</button><p id="monitorAccessStatus" class="configuration-hint" role="status">Dùng mã ghép nối GreenSync để lưu cài đặt và đồng bộ AI.</p><label for="monitorEmail">Email người nhận</label><input id="monitorEmail" class="gs-monitor-input" type="email" maxlength="254" autocomplete="email" placeholder="Email nhận cảnh báo"/><div class="gs-monitor-actions"><button id="monitorSaveEmail" class="primary-button" type="button">Lưu email</button><button id="monitorTestEmail" class="secondary-button" type="button">Gửi thử</button></div><p id="monitorMailStatus" class="configuration-hint" role="status"></p><p id="monitorDelivery" class="configuration-hint"></p><p id="monitorSensorStatus" class="configuration-hint"></p><p class="configuration-hint">Thông báo điện thoại sử dụng Web Push ở mục bên dưới.</p></section>
+<section aria-labelledby="v2PushTitle" class="panel v2-push-panel" hidden="" id="mobilePushPanel">
+<div class="v2-push-panel__heading">
+<div class="v2-insight-icon"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-width="1.85" viewbox="0 0 24 24"><rect height="20" rx="2" width="12" x="6" y="2"></rect><path d="M11 18h2"></path></svg></div>
+<div><p class="panel__eyebrow">ĐIỆN THOẠI</p><h2 id="v2PushTitle">Thông báo đẩy</h2></div>
+</div>
+<label class="v2-push-toggle" for="pushEnabled">
+<span class="v2-push-toggle__text"><strong>Nhận thông báo</strong><small>Cảnh báo từ GreenSync trên điện thoại</small></span>
+<input aria-describedby="pushStatus" id="pushEnabled" role="switch" type="checkbox"/>
+<span aria-hidden="true" class="v2-push-toggle__track"><span></span></span>
+</label>
+<p aria-live="polite" class="v2-push-status" id="pushStatus" role="status">Đang kiểm tra trạng thái...</p>
+</section>
+<details class="panel v2-advanced-panel" id="advancedSettings">
+<summary class="v2-advanced-summary"><span>Cấu hình nâng cao</span><span aria-hidden="true">▾</span></summary>
+<div class="v2-advanced-links">
+<button data-settings="sensors" type="button">Kênh cảm biến</button>
+<button data-settings="controls" type="button">Kênh thiết bị</button>
+<button data-settings="automation" type="button">Kênh tự động hóa</button>
+<button data-settings="irrigation" type="button">Kênh tưới YOLO UNO</button>
+<button data-settings="camera" type="button">Địa chỉ camera</button>
+</div>
+</details></div>
+
+
+</div>
+</section>
+</main>
+<div class="v2-drawer-backdrop" hidden="" id="notificationBackdrop"></div><aside aria-labelledby="notificationsTitle" aria-modal="true" class="v2-drawer" hidden="" id="notificationDrawer" role="dialog">
+<div class="v2-drawer__head"><div><p class="v2-eyebrow">TRUNG TÂM THÔNG BÁO</p><h2 id="notificationsTitle">Thông báo <span class="v2-notify-count" id="notificationCount">0</span></h2></div><button aria-label="Đóng thông báo" class="v2-drawer__close" id="closeNotifications" type="button"><svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m5 5 14 14M19 5 5 19"></path></svg></button></div>
+<div class="v2-drawer__actions"><button id="markAllRead" type="button">Đánh dấu đã đọc</button><button id="goToAlertLog" type="button">Xem nhật ký <svg aria-hidden="true" class="inline-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 4h8v8m0-8-10 10"></path><path d="M18 14v6H4V6h6"></path></svg></button></div>
+<div class="v2-notification-list" id="notificationList"><p class="v2-empty">Chưa có thông báo.</p></div>
+<p class="v2-drawer__foot">Thông báo hiện tại lưu trên thiết bị này. Dữ liệu từ thiết bị khác không tự đồng bộ.</p>
+</aside>
+<div aria-live="polite" class="settings-notice" hidden="" id="settingsNotice" role="status"></div>
+<dialog aria-describedby="settingsDescription" aria-labelledby="settingsTitle" class="settings-dialog" id="settingsDialog">
+<form id="settingsForm" novalidate="">
+<div class="settings-dialog__header">
+<h2 id="settingsTitle">Cấu hình channel</h2>
+<button aria-label="Đóng cấu hình" class="icon-button" id="closeSettings" type="button">×</button>
+</div>
+<p class="configuration-hint" id="settingsDescription">Chọn channel giống chương trình Scratch. Thay đổi chỉ có hiệu lực khi lưu.</p>
+<p class="settings-error" hidden="" id="settingsError" role="alert"></p>
+<div class="settings-fields" id="settingsFields"></div>
+<div class="settings-dialog__actions">
+<button class="secondary-button" id="cancelSettings" type="button">Hủy</button>
+<button class="primary-button" type="submit">Lưu</button>
+</div>
+</form>
+</dialog>
+<footer class="app-footer">
+<span>GreenSync · NHÀ KÍNH XANH THÔNG MINH</span>
+<span id="mqttDetail">MQTT: --</span>
+</footer>
+</body>
+</html>

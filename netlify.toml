@@ -1,0 +1,26 @@
+# GreenSync trên Netlify (toàn bộ: giao diện + máy chủ).
+#  - site/              : giao diện web (Netlify phục vụ tĩnh)
+#  - netlify/functions/ : máy chủ API (/api/*) và tác vụ định kỳ mỗi phút
+#  - Dữ liệu lưu trong Netlify Blobs (không cần tạo cơ sở dữ liệu).
+[build]
+  publish = "site"
+  functions = "netlify/functions"
+  command = "echo GreenSync"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/gioi-thieu"
+  to = "/gioi-thieu.html"
+  status = 200
+
+[[headers]]
+  for = "/service-worker.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/push-config.js"
+  [headers.values]
+    Cache-Control = "no-cache"

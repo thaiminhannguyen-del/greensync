@@ -1,0 +1,12 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const props=new Map([['MAIL_SHARED_SECRET','S'.repeat(32)]]),sent=[];let quota=100;
+const translations=[];const context={JSON,Date,LanguageApp:{translate:(text,src,dst)=>{translations.push([text,src,dst]);if(text==='fail')throw Error();return "Dịch "+text;}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v)})},Utilities:{formatDate:()=> '2026-12-07'},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})},ContentService:{MimeType:{JSON:1},createTextOutput:x=>({setMimeType:()=>JSON.parse(x)})},MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:v=>sent.push(v)}};
+vm.createContext(context);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../mail/Code.gs'),'utf8'),context);
+const payload={secret:'S'.repeat(32),id:'1234567890abcdef',to:'recipient@example.com',subject:'GreenSync',body:'Test'},post=v=>context.doPost({postData:{contents:JSON.stringify(v)}});
+assert.equal(post({...payload,secret:'x'.repeat(32)}).ok,false);assert.equal(post({...payload,to:'x@y.com,z@t.com'}).ok,false);assert.equal(post({...payload,subject:'test\nBcc:x@y.com'}).ok,false);assert.equal(sent.length,0);
+assert.equal(post(payload).ok,true);for(let i=0;i<1000;i++)assert.equal(post(payload).ok,false);assert.equal(sent.length,1);
+for(let i=0;i<59;i++)assert.equal(post({...payload,id:'unique-id-'+i}).ok,true);assert.equal(post({...payload,id:'over-quota'}).ok,false);assert.equal(sent.length,60);
+console.log('Apps Script VM: authorization, header injection, 1000 replays, daily cap of 60 PASSED. No email actually sent.');
+
+const translate=labels=>post({secret:'S'.repeat(32),action:'translate_labels',labels});
+assert.equal(post({secret:'x'.repeat(32),action:'translate_labels',labels:['One']}).ok,false);assert.equal(translate(['One','One']).ok,false);assert.equal(translate(Array(9).fill('One')).ok,false);assert.deepEqual(translate(['One','fail']).names,['Dịch One',null]);assert.equal(translations[0][1],'');assert.equal(translations[0][2],'vi');assert.equal(sent.length,60);for(let i=0;i<62;i++)assert.equal(translate(Array.from({length:8},(_,j)=>'label'+j)).ok,true);assert.equal(translate(['x','y','z']).ok,false);assert.equal(translate(['x','y']).ok,true);assert.equal(translate(['x']).ok,false);assert.equal(sent.length,60);console.log('Apps Script VM: translation auth, auto language, partial failure, separate quota 500 and unchanged mail cap PASSED. No live translation.');

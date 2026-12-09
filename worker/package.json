@@ -1,0 +1,13 @@
+{
+  "name": "greensync-backend-core",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0"
+  },
+  "description": "Mã máy chủ GreenSync, chạy trên Netlify Functions qua netlify/functions/*.mjs"
+}

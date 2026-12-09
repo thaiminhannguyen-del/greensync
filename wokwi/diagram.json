@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "author": "GreenSync simulated candidate profile, UNVERIFIED",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": -20,
+      "left": -40,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -200,
+      "left": 200,
+      "attrs": {
+        "temperature": "27",
+        "humidity": "63"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil1",
+      "top": -60,
+      "left": 280,
+      "attrs": {
+        "value": "0.65"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "soil2",
+      "top": 60,
+      "left": 280,
+      "attrs": {
+        "value": "0.6"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "light",
+      "top": 170,
+      "left": 280,
+      "attrs": {
+        "value": "0.7"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_lamp",
+      "top": -120,
+      "left": -240,
+      "attrs": {
+        "color": "yellow"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_lamp",
+      "top": -105,
+      "left": -155,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_pump",
+      "top": -20,
+      "left": -240,
+      "attrs": {
+        "color": "blue"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_pump",
+      "top": -5,
+      "left": -155,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_fan",
+      "top": 80,
+      "left": -240,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_fan",
+      "top": 95,
+      "left": -155,
+      "attrs": {
+        "value": "220"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:3V3",
+      "dht:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "dht:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "soil1:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "soil1:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "soil2:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "soil2:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:3V3",
+      "light:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "light:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:23",
+      "dht:SDA",
+      "green",
+      []
+    ],
+    [
+      "esp:32",
+      "soil1:SIG",
+      "green",
+      []
+    ],
+    [
+      "esp:33",
+      "soil2:SIG",
+      "green",
+      []
+    ],
+    [
+      "esp:34",
+      "light:SIG",
+      "green",
+      []
+    ],
+    [
+      "esp:25",
+      "r_lamp:1",
+      "green",
+      []
+    ],
+    [
+      "r_lamp:2",
+      "led_lamp:A",
+      "green",
+      []
+    ],
+    [
+      "led_lamp:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:26",
+      "r_pump:1",
+      "green",
+      []
+    ],
+    [
+      "r_pump:2",
+      "led_pump:A",
+      "green",
+      []
+    ],
+    [
+      "led_pump:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:27",
+      "r_fan:1",
+      "green",
+      []
+    ],
+    [
+      "r_fan:2",
+      "led_fan:A",
+      "green",
+      []
+    ],
+    [
+      "led_fan:C",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ]
+}

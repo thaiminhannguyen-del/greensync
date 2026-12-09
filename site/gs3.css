@@ -1,0 +1,146 @@
+/* GreenSync 3.0 · giao diện mới
+   Ý tưởng: bảng điều khiển như tấm biển của một nông trại công nghệ cao.
+   Thanh trên xanh rừng, mỗi trang mở bằng một dải banner nhà kính, nội dung là thẻ trắng bo tròn.
+   Màu: xanh rừng #06150a · xanh lá #008929 · vàng nắng #f4b400 · nền #f3f7f2. Chữ: DM Sans + Open Sans.
+   Nạp SAU styles.css / v2.css / các css thành phần. Không đổi id nào mà JavaScript dùng. */
+:root{
+ --g-deep:#06150a;--g-deep2:#0d3a1c;--g:#008929;--g-hi:#00a13a;--g-mint:#7fe39c;--g-sun:#f4b400;
+ --g-ink:#06150a;--g-mute:#4b5d50;--g-line:#dfe8e0;--g-bg:#f3f7f2;--g-card:#fff;--g-tint:#e6f4ea;
+ --farm-green:#008929;--farm-green-dark:#006b20;--leaf:#008929;--ink:#06150a;--muted:#4b5d50;--line:#dfe8e0;--soft:#e6f4ea;--page:#f3f7f2;--shadow:0 6px 22px rgba(6,21,10,.06);
+ --v2-green:#008929;--v2-deep:#06150a;--v2-border:#dfe8e0;--v2-text:#06150a;--v2-muted:#4b5d50;--v2-bg:#f3f7f2;--v2-radius:18px;--v2-shadow:0 6px 22px rgba(6,21,10,.06);
+}
+body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Open Sans",Inter,system-ui,sans-serif}
+.gs3 h1,.gs3 h2,.gs3 h3,.gs3 h4,.gs3 .metric-card__body h2,.gs3 .primary-button,.gs3 .secondary-button,.gs3 .mode-switch button,.gs-tab,.gs-live b{font-family:"DM Sans","Open Sans",system-ui,sans-serif}
+.gs-skip{position:absolute;left:-999px;top:8px;z-index:200;background:var(--g-sun);color:#1b1400;padding:10px 16px;border-radius:999px;font-weight:700}
+.gs-skip:focus{left:12px}
+.gs3 :focus-visible{outline:3px solid var(--g-sun);outline-offset:2px}
+
+/* ---------- Thanh trên ---------- */
+.gs-top{position:sticky;top:0;z-index:60;background:var(--g-deep);color:#fff;box-shadow:0 6px 24px #06150a33}
+.gs-top__bar{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:10px clamp(14px,3vw,32px)}
+.gs-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;flex:none}
+.gs-brand img{width:40px;height:40px;border-radius:12px;background:#fff}
+.gs-brand strong{display:block;font:800 19px/1.1 "DM Sans",sans-serif}
+.gs-brand small{display:block;font-size:11.5px;color:var(--g-mint);font-weight:600}
+.gs-nav{display:flex;gap:4px;margin:0 auto;flex-wrap:nowrap}
+.gs-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border:0;border-radius:999px;background:transparent;color:#bcd5c2;font:700 14.5px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap;transition:background .18s,color .18s}
+.gs-tab svg{width:19px;height:19px;flex:none}
+.gs-tab:hover{background:#ffffff14;color:#fff}
+.gs-tab.is-active{background:var(--g);color:#fff;box-shadow:inset 0 -3px 0 var(--g-sun)}
+.gs-tab--link{color:var(--g-mint)}
+.gs-status{display:flex;align-items:center;gap:8px;flex:none}
+.gs3 .notification-trigger{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff30;background:#ffffff10;color:#fff;display:inline-grid;place-items:center;position:relative}
+.gs3 .notification-trigger svg{width:20px;height:20px}
+.gs3 .notification-trigger:hover{background:#ffffff22}
+.gs3 .notification-badge{border-color:var(--g-deep)}
+.gs3 .gs-status .status-chip{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff10;color:#dcefe1;font:700 12px "DM Sans",sans-serif;white-space:nowrap}
+.gs3 .gs-status .status-chip svg{width:16px;height:16px;color:var(--g-mint)}
+
+/* ---------- Khung trang ---------- */
+.gs-main.dashboard-shell{width:100%;max-width:none;margin:0;padding:0 0 48px}
+.gs3 .gs-safety{max-width:1320px;margin:14px auto 0;width:calc(100% - 2*clamp(14px,3vw,32px));border-radius:14px}
+.gs-view.v2-view{max-width:none;margin:0}
+.gs-body{max-width:1320px;width:calc(100% - 2*clamp(14px,3vw,32px));margin:0 auto;padding:26px 0 0;display:grid;gap:22px}
+.gs-body > *{margin:0!important}
+
+/* ---------- Banner mỗi trang ---------- */
+.gs-hero{position:relative;overflow:hidden;max-width:1320px;margin:18px auto 0;width:calc(100% - 2*clamp(14px,3vw,32px));border-radius:24px;padding:clamp(24px,3.4vw,40px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;align-items:center;color:#fff;background:linear-gradient(115deg,var(--g-deep) 0%,var(--g-deep2) 62%,#0f4d24 100%)}
+.gs-kick{margin:0 0 10px;color:var(--g-mint);font:700 13px "DM Sans",sans-serif}
+.gs-hero h2{margin:0;font-size:clamp(30px,4.2vw,50px);line-height:1.04;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;text-wrap:balance}
+.gs-hero__copy p:last-child{margin:14px 0 0;color:#cfe3d4;max-width:52ch}
+.gs-hero__art{width:100%;max-width:420px;height:auto;justify-self:end;align-self:end;margin-bottom:calc(-1*clamp(24px,3.4vw,40px))}
+.gs-updated{display:block;margin-top:8px;font-size:13.5px;color:#a9c4b0}
+.gs-updated b{color:#fff}
+/* số đo trực tiếp trên trang chủ */
+.gs-live{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gs-live__tile{background:#ffffff12;border:1px solid #ffffff22;border-radius:18px;padding:16px 18px}
+.gs-live__tile span{display:block;font-size:13px;color:#a9c4b0;font-weight:600}
+.gs-live__tile b{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-weight:800;margin-top:4px;white-space:nowrap}
+.gs-live__dev{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.gs-chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 14px;border-radius:999px;background:#ffffff14;color:#dcefe1;font-size:13px;font-weight:700}
+.gs-chip em{font-style:normal}
+.gs-chip.is-on{background:var(--g-sun);color:#1b1400}
+
+/* ---------- Tiêu đề phần ---------- */
+.gs-section-title{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:-6px!important}
+.gs-section-title h3{margin:0;font-size:22px;font-weight:800}
+.gs-textlink{border:0;background:none;color:var(--g);font:700 14.5px "DM Sans",sans-serif;cursor:pointer;min-height:44px}
+.gs3 .v2-section-label h3{font-size:22px;font-weight:800}
+.gs3 .v2-eyebrow,.gs3 .panel__eyebrow{color:var(--g);font-weight:800;letter-spacing:.05em;font-size:11.5px}
+
+/* ---------- Thẻ ---------- */
+.gs3 .v2-view .panel,.gs3 .v2-insight-card,.gs3 .metric-card,.gs3 .gs-weather,.gs3 .v2-push-panel{border-radius:20px;border:1px solid var(--g-line);box-shadow:var(--shadow);background:var(--g-card)}
+.gs3 .v2-view .panel__summary h2,.gs3 .v2-view .panel h2{font-size:19px;font-weight:800;color:var(--g-ink)}
+.gs3 .v2-callout{background:#fff8e1;border:1px solid #f4d36b;color:#5c4a00;border-radius:16px}
+.gs3 .v2-control-grid,.gs3 .v2-monitor-grid,.gs3 .v2-settings-grid,.gs3 .v2-overview-bottom{gap:22px;margin:0}
+.gs3 .v2-view .sensors-panel{background:transparent;border:0;box-shadow:none;padding:0}
+.gs3 .v2-view .sensors-panel > .panel__summary{display:none}
+.gs3 .metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.gs3 .metric-card{padding:20px;min-height:150px;transition:transform .2s,box-shadow .2s}
+.gs3 .metric-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(6,21,10,.10)}
+.gs3 .metric-card__icon,.gs3 .v2-insight-icon,.gs3 .device-row__icon{border-radius:50%!important;background:var(--g-tint);color:var(--g)}
+.gs3 .metric-card[data-metric="humidity"] .metric-card__icon{background:#e3f1fb;color:#1f7fbf}
+.gs3 .metric-card[data-metric="light"] .metric-card__icon,.gs3 .metric-card[data-metric="lux"] .metric-card__icon{background:#fff4d1;color:#9a6d00}
+.gs3 .metric-card[data-metric="temperature"] .metric-card__icon{background:#ffe9e3;color:#c4401d}
+.gs3 .metric-card__body p{color:var(--g-mute);font-weight:600}
+.gs3 .metric-card__body h2{font-size:36px;font-weight:800;color:var(--g-ink)}
+.gs3 .metric-card__body h2 span{color:var(--g)}
+.gs3 .metric-card__bar{background:#e3ebe4;height:9px}
+.gs3 .pwa-panel{background:linear-gradient(115deg,#f3fcf6,#fff)}
+
+/* ---------- Nút & điều khiển ---------- */
+.gs3 .primary-button,.gs3 .irrigation-save,.gs3 .v2-link-button,.gs3 #gsHistoryAuth button:not(.secondary){border-radius:999px!important;background:var(--g)!important;color:#fff!important;border:2px solid var(--g)!important;font-weight:700;min-height:44px;padding:0 20px}
+.gs3 .primary-button:hover:not(:disabled),.gs3 .irrigation-save:hover{background:var(--g-deep)!important;border-color:var(--g-deep)!important}
+.gs3 .secondary-button,.gs3 #activateEspIrrigation,.gs3 .irrigation-add,.gs3 #gsHistoryAuth .secondary{border-radius:999px!important;border:2px solid var(--g)!important;color:var(--g)!important;background:#fff!important;font-weight:700;min-height:44px;padding:0 18px}
+.gs3 .v2-link-button{display:inline-flex;align-items:center;gap:8px;width:max-content}
+.gs3 .mode-switch{border-radius:999px;background:var(--g-tint);border:0;padding:5px}
+.gs3 .mode-switch button{border-radius:999px;min-height:44px;color:var(--g-mute)}
+.gs3 .mode-switch button.is-active{background:var(--g);color:#fff}
+.gs3 .irrigation-pills button{border-radius:999px;min-height:40px}
+.gs3 .irrigation-pills button[aria-pressed="true"]{background:var(--g);color:#fff;border-color:var(--g)}
+.gs3 .switch input:checked + span{background:var(--g)}
+.gs3 .device-row{border-radius:16px;border:1px solid var(--g-line);background:#fbfdfb}
+.gs3 input[type=range]{accent-color:var(--g)}
+.gs3 input:not([type=checkbox]):not([type=range]),.gs3 select{border-radius:12px;min-height:44px;font-size:16px}
+.gs3 .icon-button{border-radius:50%!important}
+.gs3 #view-history svg path[stroke="#176f39"]{stroke:var(--g)}
+.gs3 #view-history svg rect[fill="#23834a"]{fill:var(--g)}
+
+/* ---------- Chân trang ---------- */
+.gs3 .app-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;max-width:1320px;margin:30px auto 0;padding:20px clamp(14px,3vw,32px);color:var(--g-mute);font-size:13px;border-top:1px solid var(--g-line)}
+
+/* ---------- Màn hình vừa ---------- */
+@media(max-width:1440px){.gs-brand small{display:none}.gs3 .gs-clock{display:none!important}}
+@media(max-width:1180px){
+ .gs-top__bar{flex-wrap:wrap}
+ .gs-nav{order:3;width:100%;overflow-x:auto;justify-content:flex-start;padding-bottom:4px}
+ .gs-status{margin-left:auto}
+ .gs3 .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ .gs-hero{grid-template-columns:minmax(0,1fr)}
+ .gs-hero__art{display:none}
+ .gs-top__bar{flex-wrap:nowrap}
+ .gs-status{margin-left:auto}
+ /* thanh tab dưới đáy trên điện thoại */
+ .gs-nav{position:fixed;left:0;right:0;bottom:0;z-index:70;margin:0;width:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--g-deep);box-shadow:0 -8px 24px #06150a40;overflow:visible}
+ .gs-tab{flex-direction:column;gap:3px;padding:6px 2px;min-height:56px;border-radius:14px;font-size:10.5px;justify-content:center}
+ .gs-tab.is-active{box-shadow:none}
+ .gs-main.dashboard-shell{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .gs3 .app-footer{display:none}
+ .gs3 .settings-notice{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media(max-width:620px){
+ .gs-brand small{display:none}
+ .gs3 .gs-clock{display:none!important}
+ .gs3 .gs-status .status-chip--mqtt{max-width:150px;white-space:normal;line-height:1.2;font-size:10.5px}
+ .gs-hero{border-radius:20px;margin-top:12px}
+ .gs-live__tile{padding:12px 14px}
+ .gs3 .metric-grid{gap:10px}
+ .gs3 .metric-card{padding:14px;min-height:0}
+ .gs3 .metric-card__body h2{font-size:26px}
+ .gs-body{gap:16px;padding-top:18px}
+}
+@media(max-width:380px){.gs-tab span{font-size:9.5px}.gs-brand strong{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.gs3 .metric-card,.gs-tab{transition:none}.gs3 .metric-card:hover{transform:none}}
+.gs3 select{background:#fff;border:1px solid var(--g-line)}

@@ -1,0 +1,28 @@
+/* History Update visual styles, scoped to the new view. */
+#view-history .panel{background:white;border:1px solid #dce9df;border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 4px 22px #173c2c08}
+#view-history .panel h2{margin:0 0 12px;font-size:21px}
+#view-history form,#view-history .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;align-items:end}
+#view-history label{display:grid;gap:6px;font-size:13px;font-weight:600}
+#view-history input,#view-history select,#view-history button{font:inherit;min-height:44px;border-radius:8px;padding:10px;border:1px solid #bdcfc1;min-width:0}
+#view-history button{background:#176f39;color:white;border:0;cursor:pointer;font-weight:650}
+#view-history button.secondary{background:#eaf3ed;color:#176f39}
+#view-history button:disabled{opacity:.5;cursor:not-allowed}
+#view-history .muted{font-size:13px;color:#52695a}
+#view-history .heading,#view-history .actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#view-history .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}
+#view-history .stats div{background:#f1f7f3;border-radius:10px;padding:13px;min-width:0}
+#view-history .stats strong{display:block;font-size:clamp(16px,2.8vw,25px);margin-top:5px;overflow-wrap:anywhere}
+#view-history small{letter-spacing:.04em}
+#gsHistoryChart svg{width:100%;height:auto;display:block}
+#gsHistoryChart{min-height:120px;display:grid;align-items:center;text-align:center;overflow:hidden}
+#gsHistoryStatus{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:580px){#view-history .panel{padding:15px}#view-history .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gs-history-overview #gsHistorySummary{width:100%;overflow-x:auto;min-height:240px;display:block}
+#gsHistorySummary svg{width:100%;height:auto;min-width:620px;display:block}
+#gsHistorySummaryStatus,#gsHistoryResolution{font-size:13px;color:var(--muted,#607466);margin-top:10px}
+.door-control-panel{grid-column:1/-1}
+.door-control-panel .automation-toggle{margin:14px 0;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.door-manual-actions{display:flex;gap:10px;flex-wrap:wrap}
+.door-manual-actions button{min-height:42px}
+#doorStatus{margin:10px 0 0}
+@media(max-width:520px){.door-manual-actions button{flex:1 1 100%}}

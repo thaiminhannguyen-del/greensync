@@ -1,0 +1,7 @@
+Keep this in the EXISTING wrangler.greensync.jsonc under triggers:
+
+"triggers": {
+  "crons": ["*/1 * * * *"]
+}
+
+Do not replace the whole Wrangler config. Preserve the live KV namespace IDs, MONITOR_STATE Durable Object binding, migration tags, name, and SITE_ORIGIN.

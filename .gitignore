@@ -1,5 +1,8 @@
-node_modules/
-__pycache__/
-.netlify/
-firmware/history_ca.der
+# Secrets and local output
 firmware/device_secrets.py
+**/node_modules/
+**/__pycache__/
+*.pyc
+.env
+*.log
+.DS_Store

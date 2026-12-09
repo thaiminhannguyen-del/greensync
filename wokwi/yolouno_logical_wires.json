@@ -1,0 +1,24 @@
+{
+  "type": "logical-wiring-model-not-electrical-netlist",
+  "board": "candidate: OhStem YOLO:UNO ESP32-S3, unverified physical model",
+  "source": "AGRINOVA V2.json Blockly/Python; OhStem Green House docs",
+  "i2c_bus": {
+    "pinout": "pins.SCL_PIN, pins.SDA_PIN (OhStem firmware), physical pins not confirmed",
+    "devices": [
+      {"role":"relay4ch","candidate_port":"I2C1","address":"0x11"},
+      {"role":"VEML6040","candidate_port":"I2C2","address":"0x10"},
+      {"role":"LCD1602","candidate_port":"I2C3","address":"0x21"},
+      {"role":"DHT20","candidate_port":"I2C4","address":"0x38"},
+      {"role":"ACD1100","candidate_port":"UNCONFIRMED","address":"0x2A"}
+    ]
+  },
+  "analog": [{"role":"soilOne","candidate_port":"A0","semantic":"legacy raw high=dry, GreenSync wetness=100-raw"}],
+  "output_routes": [
+    {"role":"light","relay_channel":2,"legacy_topic":"V5","greensync_topic":"V6"},
+    {"role":"fan","relay_channel":3,"legacy_topic":"V7","greensync_topic":"V8"},
+    {"role":"pump","relay_channel":4,"legacy_topic":"V6","greensync_topic":"V7"}
+  ],
+  "reserved_output": {"relay_channel":1,"load":"UNKNOWN","command":"NEVER"},
+  "confirmed_by_execution": false,
+  "actuator_power_enabled": false
+}
