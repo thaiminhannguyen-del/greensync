@@ -47,13 +47,41 @@
   <span id="gsSafetyText">Mạch tham chiếu YOLO:UNO I²C: R2 đèn, R3 bơm tưới nước, R4 quạt, R1 máy bơm thuốc. Chờ firmware GS1 xác nhận trước khi mở khóa điều khiển.</span>
 </div>
 <section aria-label="Tổng quan" class="v2-view gs-view is-active" data-view="overview" id="view-overview">
-<header class="gs-hero gs-hero--home"><div class="gs-hero__copy"><p class="gs-kick">Nhà kính xanh thông minh · GS1</p><h2>Nhà kính hôm nay</h2><p>Số đo mới nhất từ YOLO UNO và trạng thái thiết bị. <span class="gs-updated">Cập nhật: <b data-mirror="lastUpdatedValue">--</b></span></p></div><div class="gs-live" aria-label="Số đo trực tiếp">
- <div class="gs-live__tile"><span>Nhiệt độ</span><b data-mirror="temperatureValue">--°C</b></div>
- <div class="gs-live__tile"><span>Độ ẩm không khí</span><b data-mirror="humidityValue">--%</b></div>
- <div class="gs-live__tile"><span>Độ ẩm đất</span><b data-mirror="soilAverageValue">--%</b></div>
- <div class="gs-live__tile"><span>CO₂</span><b data-mirror="co2PpmValue">-- ppm</b></div>
- <div class="gs-live__dev"><span class="gs-chip" data-dev="lightControlStatus">Đèn · <em data-mirror="lightControlStatus">--</em></span><span class="gs-chip" data-dev="pumpControlStatus">Bơm · <em data-mirror="pumpControlStatus">--</em></span><span class="gs-chip" data-dev="fanControlStatus">Quạt · <em data-mirror="fanControlStatus">--</em></span></div>
-</div></header>
+<header class="gs-hero gs-hero--home" id="gsHomeHero" data-light="off" data-pump="off" data-fan="off">
+<div class="gs-hero__copy">
+<p class="gs-kick"><span class="gs-live-dot" aria-hidden="true"></span>Trực tiếp · Nhà kính xanh thông minh GS1</p>
+<h2>Nhà kính hôm nay</h2>
+<p>Số đo mới nhất từ YOLO UNO và trạng thái thiết bị. <span class="gs-updated">Cập nhật: <b data-mirror="lastUpdatedValue">--</b></span></p>
+<svg class="gs-scene" viewBox="0 0 520 230" role="img" aria-label="Nhà kính mô phỏng: đèn, bơm nước và quạt hiển thị theo trạng thái thật">
+ <defs>
+  <radialGradient id="gsCab" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#c9f29a"/><stop offset=".6" stop-color="#6cbf4a"/><stop offset="1" stop-color="#2f7d34"/></radialGradient>
+  <linearGradient id="gsGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe8b6" stop-opacity=".22"/><stop offset="1" stop-color="#9fe8b6" stop-opacity=".05"/></linearGradient>
+  <linearGradient id="gsBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4b400" stop-opacity=".55"/><stop offset="1" stop-color="#f4b400" stop-opacity="0"/></linearGradient>
+  <g id="gsCabbage"><ellipse cx="0" cy="5" rx="22" ry="5" fill="#000" opacity=".25"/><path d="M-22 0c-3-12 6-19 13-15 2-9 16-10 19-1 7-4 16 3 12 13 3 4-1 9-7 7H-16c-6 2-9-2-6-4z" fill="#2f7d34"/><circle cy="-8" r="12" fill="url(#gsCab)"/></g>
+ </defs>
+ <g class="gs-sun"><circle cx="478" cy="34" r="20" fill="#f4b400"/><circle cx="478" cy="34" r="30" fill="#f4b400" opacity=".18"/></g>
+ <g class="gs-cloud"><ellipse cx="60" cy="30" rx="26" ry="9" fill="#ffffff" opacity=".12"/><ellipse cx="78" cy="24" rx="16" ry="8" fill="#ffffff" opacity=".12"/></g>
+ <path d="M70 215V105l170-70 170 70v110z" fill="url(#gsGlass)" stroke="#7fe39c" stroke-width="2.5" stroke-linejoin="round"/>
+ <path d="M240 35v180M155 70v145M325 70v145M70 165h340" stroke="#7fe39c" stroke-width="1.2" opacity=".35"/>
+ <g class="gs-lamp"><rect x="180" y="92" width="120" height="9" rx="4.5" fill="#f4b400"/><path class="gs-beam" d="M180 101l-28 92h176l-28-92z" fill="url(#gsBeam)"/></g>
+ <g class="gs-fan" transform="translate(115 125)"><circle r="20" fill="#0f2516" stroke="#7fe39c" stroke-width="2.5"/><g class="gs-fan__blades"><path d="M0 0c-3-11 2-17 6-15s3 11-6 15zm0 0c11-3 17 2 15 6s-11 3-15-6zm0 0c3 11-2 17-6 15s-3-11 6-15zm0 0c-11 3-17-2-15-6s11-3 15 6z" fill="#7fe39c"/></g></g>
+ <g class="gs-wind"><path d="M140 120q12-6 24 0t24 0" /><path d="M140 132q12-6 24 0t24 0"/></g>
+ <rect x="85" y="193" width="310" height="22" rx="5" fill="#5b3a1e"/><rect x="85" y="193" width="310" height="5" rx="2.5" fill="#7a5230"/>
+ <path d="M395 187h-300" stroke="#5ab8e8" stroke-width="4" stroke-linecap="round"/>
+ <g class="gs-drops"><circle class="gs-drop" style="--d:0.0s" cx="120" cy="190" r="2.6"/><circle class="gs-drop" style="--d:0.25s" cx="175" cy="190" r="2.6"/><circle class="gs-drop" style="--d:0.5s" cx="230" cy="190" r="2.6"/><circle class="gs-drop" style="--d:0.75s" cx="285" cy="190" r="2.6"/><circle class="gs-drop" style="--d:1.0s" cx="340" cy="190" r="2.6"/><circle class="gs-drop" style="--d:1.25s" cx="375" cy="190" r="2.6"/></g>
+ <g class="gs-plants"><use href="#gsCabbage" x="115" y="192" class="gs-plant" style="--d:0.0s"/><use href="#gsCabbage" x="170" y="192" class="gs-plant" style="--d:0.4s"/><use href="#gsCabbage" x="225" y="192" class="gs-plant" style="--d:0.8s"/><use href="#gsCabbage" x="280" y="192" class="gs-plant" style="--d:1.2000000000000002s"/><use href="#gsCabbage" x="335" y="192" class="gs-plant" style="--d:1.6s"/><use href="#gsCabbage" x="380" y="192" class="gs-plant" style="--d:2.0s"/></g>
+ <g class="gs-cam" transform="translate(372 118)"><rect x="-15" y="-10" width="30" height="20" rx="5" fill="#e9f3ea"/><circle r="6" fill="#06150a"/><circle class="gs-cam__led" r="2.6" fill="#3ccf6a"/></g>
+ <g class="gs-signal" transform="translate(470 150)"><circle r="9" fill="#7fe39c"/><circle class="gs-ring" r="9" fill="none" stroke="#7fe39c" stroke-width="2"/><circle class="gs-ring gs-ring--2" r="9" fill="none" stroke="#7fe39c" stroke-width="2"/><path d="M-60 38c18-32 42-40 60-38" fill="none" stroke="#7fe39c" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" class="gs-link"/></g>
+</svg>
+</div>
+<div class="gs-live" aria-label="Số đo trực tiếp">
+<div class="gs-gauge" data-gauge="temperatureValue" data-max="50" data-kind="temp"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gs-gauge__track" cx="60" cy="60" r="50"/><circle class="gs-gauge__bar" cx="60" cy="60" r="50" pathLength="100"/></svg><div class="gs-gauge__val"><b data-mirror="temperatureValue">--</b><span>Nhiệt độ</span></div></div>
+<div class="gs-gauge" data-gauge="humidityValue" data-max="100" data-kind="hum"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gs-gauge__track" cx="60" cy="60" r="50"/><circle class="gs-gauge__bar" cx="60" cy="60" r="50" pathLength="100"/></svg><div class="gs-gauge__val"><b data-mirror="humidityValue">--</b><span>Độ ẩm không khí</span></div></div>
+<div class="gs-gauge" data-gauge="soilAverageValue" data-max="100" data-kind="soil"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gs-gauge__track" cx="60" cy="60" r="50"/><circle class="gs-gauge__bar" cx="60" cy="60" r="50" pathLength="100"/></svg><div class="gs-gauge__val"><b data-mirror="soilAverageValue">--</b><span>Độ ẩm đất</span></div></div>
+<div class="gs-gauge" data-gauge="co2PpmValue" data-max="2000" data-kind="co2"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="gs-gauge__track" cx="60" cy="60" r="50"/><circle class="gs-gauge__bar" cx="60" cy="60" r="50" pathLength="100"/></svg><div class="gs-gauge__val"><b data-mirror="co2PpmValue">--</b><span>CO₂</span></div></div>
+<div class="gs-live__dev"><span class="gs-chip" data-dev="light"><i aria-hidden="true"></i>Đèn · <em data-mirror="lightControlStatus">--</em></span><span class="gs-chip" data-dev="pump"><i aria-hidden="true"></i>Bơm · <em data-mirror="pumpControlStatus">--</em></span><span class="gs-chip" data-dev="fan"><i aria-hidden="true"></i>Quạt · <em data-mirror="fanControlStatus">--</em></span></div>
+</div>
+</header>
 <div class="gs-body">
 <div class="gs-section-title"><h3>Thời tiết ngoài trời</h3></div>
 <section class="gs-weather" id="gsWeather" aria-labelledby="gsWeatherTitle">
