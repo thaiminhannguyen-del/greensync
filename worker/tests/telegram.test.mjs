@@ -1,17 +1,31 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';
-import {HistoryStore,validateHistorySensors,rangeParams,METRICS} from '../src/history.js';
-import {GreenSyncMonitor,handleMonitor,handleHistory,handleTelegramWebhook,monitorTick,monitorWeather} from '../src/monitor.js';
-import {createRequire} from 'node:module';const C=createRequire(import.meta.url)('../../site/monitor-core.js');
-const pair='test-monitor-code-123456',cid='a'.repeat(32),base=Date.UTC(2026,11,9,6,0),sample={temperature:30,humidity:68,soilOne:40,lightLux:550,light:60,co2Ppm:610};
-class Storage{
- constructor(){this.db=new DatabaseSync(':memory:');this.map=new Map();this.sql={exec:(query,...args)=>{const stmt=this.db.prepare(query);if(/^\s*(SELECT|WITH)/i.test(query)){const rows=stmt.all(...args).map(r=>({...r}));return {toArray:()=>rows,one:()=>{assert.equal(rows.length,1);return rows[0];}};}const result=stmt.run(...args);return {rowsWritten:Number(result.changes),toArray:()=>[]};}};}
- async get(k){return structuredClone(this.map.get(k));}async put(k,v){this.map.set(k,structuredClone(v));}
-}
-function setup(){const storage=new Storage(),env={PUSH_PAIRING_CODE:pair,TELEGRAM_BOT_TOKEN:'123456789:'+ 'a'.repeat(35),TELEGRAM_WEBHOOK_SECRET:'b'.repeat(40),DEVICE_ID:'farm-01'};const obj=new GreenSyncMonitor({storage},env);env.MONITOR_STATE={idFromName:x=>x,get:x=>{assert.equal(x,'farm-01');return obj;}};return {env,obj,storage,history:obj.history};}
-const params=(user='farm_A',metric='temperature',hours=24,step=1)=>new URLSearchParams({username:user,metric,hours,step});
-const frame=(username='farm_A',sensors=sample,at=Date.now())=>({protocol:'GS1',boot:'1234567890abcdef',sensors,thresholds:{fanOn:42,soilDry:40,lightOn:3},observedAt:at,historyUsername:username});
-const request=(path,data,token=pair)=>new Request('https://example.workers.dev'+path,{method:data===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'X-GS-Client':cid},...(data===undefined?{}:{body:JSON.stringify(data)})});
-const monitor=(env,path,data,token=pair,push=async()=>({sent:0}))=>handleMonitor(request('/api/monitor/'+path,data,token),env,push);
-const read=(env,p=params(),token=pair,csv=false)=>handleHistory(request('/api/history'+(csv?'/export':'')+'?'+p,undefined,token),env);
-
-test('Telegram disabled with old secret and stored links, no bot calls, old webhook acknowledged, email/push remain',async()=>{const {env,storage}=setup();await monitor(env,'settings',{email:'test@example.com'});const s=await storage.get('monitor');s.telegram={links:{[cid]:'1234567'},pending:{},paused:{},daily:0};await storage.put('monitor',s);const before=globalThis.fetch,calls=[];globalThis.fetch=async(u,o)=>{calls.push(String(u));return new Response('{"ok":true}');};Object.assign(env,{MAIL_WEBAPP_URL:'https://script.google.com/macros/s/abc/exec',MAIL_SHARED_SECRET:'z'.repeat(32),SUBSCRIPTIONS:{},VAPID_PUBLIC_KEY:'p',VAPID_PRIVATE_KEY:'p',VAPID_SUBJECT:'p'});try{for(const p of ['telegram-link','telegram-test','telegram-toggle','telegram-unlink'])assert.equal((await monitor(env,p,{})).status,410);assert.equal((await(await handleTelegramWebhook(request('/api/telegram/webhook',{}),env)).json()).disabled,true);let pushes=0;await monitor(env,'sensor',frame('farm_A',{...sample,temperature:50,humidity:95,soilOne:10,light:1}),pair,async()=>{pushes++;return {sent:1};});await monitorWeather(env,{id:'rain',title:'Mưa',body:'Cảnh báo'},async()=>({sent:0}));assert.equal(pushes,3);assert.equal(calls.length,3);assert.ok(calls.every(x=>x.startsWith('https://script.google.com/')));assert.equal((await(await monitor(env,'status')).json()).telegram.configured,false);assert.equal((await storage.get('monitor')).telegram.links[cid],'1234567');}finally{globalThis.fetch=before;}});
+import test from 'node:test';import assert from 'node:assert/strict';
+import {GreenSyncMonitor,handleMonitor,handleTelegramWebhook,monitorWeather,monitorTick} from '../src/monitor.js';
+import {BOT_USERNAME,telegramReady,parseTelegramUpdate,sendTelegram,telegramLink,telegramUpdate,telegramState,claimTelegram,telegramTest} from '../src/telegram.js';
+import {DEFAULT_MODEL} from '../src/model-schema.js';
+const token='123456789:'+ 'a'.repeat(35),hook='b'.repeat(43),pair='test-pairing-code-123456',a='a'.repeat(32),b='b'.repeat(32),c='c'.repeat(32);
+class Storage{value;async get(){return structuredClone(this.value);}async put(k,v){this.value=structuredClone(v);}}
+function setup(configured=true){const storage=new Storage(),env={PUSH_PAIRING_CODE:pair,...(configured?{TELEGRAM_BOT_TOKEN:token,TELEGRAM_WEBHOOK_SECRET:hook}:{})},obj=new GreenSyncMonitor({storage},env);env.MONITOR_STATE={idFromName:x=>x,get:()=>obj};return {storage,env,obj};}
+const req=(p,v,client=a,key=pair)=>new Request('https://farm.workers.dev/api/monitor/'+p,{method:v===undefined?'GET':'POST',headers:{Authorization:'Bearer '+key,'X-GS-Client':client},...(v===undefined?{}:{body:JSON.stringify(v)})});
+const go=(env,p,v,client=a,key=pair,push=async()=>({sent:0}))=>handleMonitor(req(p,v,client,key),env,push);
+const update=(nonce,chat=123456789,id=1,command='start',date=Date.now())=>({update_id:id,message:{date:Math.floor(date/1000),chat:{id:chat,type:'private'},from:{id:chat,is_bot:false},text:`/${command}${nonce?' '+nonce:''}`}});
+const webhook=(env,v,secret=hook,method='POST')=>handleTelegramWebhook(new Request('https://farm.workers.dev/api/telegram/webhook',{method,headers:{'X-Telegram-Bot-Api-Secret-Token':secret},...(method==='POST'?{body:JSON.stringify(v)}:{})}),env);
+const body=async r=>{assert.equal(r.status,200,await r.clone().text());return r.json();};
+const link=async(env,client=a)=>{const r=await body(await go(env,'telegram-link',{},client));assert.match(r.url,new RegExp('^https://t\\.me/'+BOT_USERNAME+'\\?start=[a-f0-9]{48}$'));return new URL(r.url).searchParams.get('start');};
+function fakeTelegram(out){return async (url,opts)=>{assert.equal(url,'https://api.telegram.org/bot'+token+'/sendMessage');const x=JSON.parse(opts.body);assert.equal(opts.redirect,'error');assert.equal(x.parse_mode,undefined);out.push(x);return new Response('{"ok":true,"result":{"message_id":1}}');};}
+const sensor=()=>({boot:'a'.repeat(16),sensors:{temperature:45,humidity:10,soilOne:5,light:5},thresholds:{fanOn:30,soilDry:25,lightOn:20},observedAt:Date.now()});
+test('Telegram enabled when secrets exist: link via webhook, status, test message, real alert, pause, unlink',async()=>{const {env}=setup(),oldFetch=globalThis.fetch,out=[];globalThis.fetch=fakeTelegram(out);try{
+  let st=await body(await go(env,'status',undefined,a));assert.equal(st.telegram.configured,true);assert.equal(st.telegram.linked,false);
+  await webhook(env,update(await link(env),111111,1));assert.ok(out.some(x=>x.chat_id==='111111'&&x.text.includes('Liên kết thành công')));
+  st=await body(await go(env,'status',undefined,a));assert.equal(st.telegram.linked,true);assert.equal(st.telegram.enabled,true);assert.ok(!JSON.stringify(st).includes('111111'));
+  out.length=0;const res=await body(await go(env,'telegram-test',{}));assert.equal(res.delivery[0].telegramStatus,'accepted');assert.equal(out.length,1);assert.equal(out[0].chat_id,'111111');
+  out.length=0;await body(await go(env,'sensor',sensor()));assert.ok(out.length>=1);assert.ok(out.every(x=>x.chat_id==='111111'));
+  assert.equal((await body(await go(env,'telegram-toggle',{enabled:false}))).telegram.enabled,false);
+  out.length=0;assert.equal((await go(env,'telegram-test',{})).status,409);
+  await body(await go(env,'telegram-unlink',{}));assert.equal((await body(await go(env,'status'))).telegram.linked,false);
+  assert.equal((await webhook(env,update('',111111,9,'help'),'wrong-secret-'+'x'.repeat(30))).status,401);
+}finally{globalThis.fetch=oldFetch;}});
+test('Telegram without secrets: reported not configured, linking refused, webhook rejected, no bot calls',async()=>{const {env}=setup(false),oldFetch=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return new Response('{}');};try{
+  assert.equal((await body(await go(env,'status'))).telegram.configured,false);
+  assert.equal((await go(env,'telegram-link',{})).status,503);
+  assert.equal((await webhook(env,update('',111111,1,'help'))).status,503);assert.equal(calls,0);
+}finally{globalThis.fetch=oldFetch;}});

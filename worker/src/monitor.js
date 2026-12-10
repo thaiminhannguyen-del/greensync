@@ -4,7 +4,7 @@ import {BATCH_SIZE,validName,displayName,translateNames} from './label-names.js'
 import {defaultModel,validConfig,modelURL,readMetadata,nextConfig,validateScores} from './model-schema.js';
 import {telegramReady,validWebhook,telegramStatus,telegramLink,telegramUnlink,telegramToggle,telegramChats,claimTelegram,telegramTest,telegramUpdate,sendTelegram} from './telegram.js';
 // Telegram is deliberately retired; keep stored links and secrets for rollback only.
-const TELEGRAM_ENABLED=false;
+const TELEGRAM_ENABLED=true; // Active only when TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are set (telegramReady).
 const COOLDOWN=15*60_000, STALE=30_000, OFFLINE=120_000;const TEST_COOLDOWN=60000;
 const validClient=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const recipientEmails=s=>[...new Map(Object.values(s.recipients||{}).filter(emailOk).map(e=>[e.toLowerCase(),e])).values()];
@@ -59,7 +59,7 @@ export function collectEvents(s,now,kind){
   if(kind==='tick'&&s.offlineArmed&&s.sensor&&now-s.sensor.at>OFFLINE&&!s.episodes.offline){s.episodes.offline=true;out.push(evt('offline','YOLO UNO mất kết nối','Không nhận được dữ liệu từ YOLO UNO trong hơn 2 phút. Kiểm tra nguồn, Wi-Fi và MQTT. ',now));}
   return out;
 }
-function claim(s,events,now,onlyEmail=null,_telegramEnabled=false){
+function claim(s,events,now,onlyEmail=null,telegramEnabled=false){
   const day=new Date(now+7*3600000).toISOString().slice(0,10);
   if(s.day!==day){s.day=day;s.daily=0;s.mailDaily=0;}
   s.mailDaily=s.mailDaily||0;
@@ -68,15 +68,15 @@ function claim(s,events,now,onlyEmail=null,_telegramEnabled=false){
   for(const e of events){
     if(now-(s.lastAttempts[e.kind]??-Infinity)<(e.kind==='email:test'?TEST_COOLDOWN:COOLDOWN)||s.daily>=60)continue;
     const emails=e.webOnly?[]:(onlyEmail?[onlyEmail]:recipientEmails(s)).slice(0,Math.max(0,60-s.mailDaily));
-    const telegram=[]; // Telegram is retired; never send even if old links/secrets remain.
     if((e.emailOnly||e.kind==='email:test')&&!emails.length)continue;
+    const telegram=telegramEnabled&&!e.webOnly&&!e.emailOnly&&e.kind!=='email:test'?claimTelegram(s,now):[];
     s.lastAttempts[e.kind]=now;s.daily++;s.mailDaily+=emails.length;
     out.push({...e,emails,telegram});
   }
   return out;
 }
 
-function publicState(s,now,client,env){const vision=s.vision&&s.model.revision>0&&s.vision.modelRevision===s.model.revision&&s.vision.metadataTag===s.model.metadataTag&&now-s.vision.at<=STALE?s.vision:null;return {ok:true,model:s.model,email:s.recipients?.[client]||'',vision,sensorAt:s.sensor?.at||null,delivery:s.delivery,offline:!!s.episodes.offline,webEvents:(s.webNotifications||[]).slice(-100),telegram:{configured:false,linked:false,enabled:false,pendingUntil:null}};}
+function publicState(s,now,client,env){const vision=s.vision&&s.model.revision>0&&s.vision.modelRevision===s.model.revision&&s.vision.metadataTag===s.model.metadataTag&&now-s.vision.at<=STALE?s.vision:null;return {ok:true,model:s.model,email:s.recipients?.[client]||'',vision,sensorAt:s.sensor?.at||null,delivery:s.delivery,offline:!!s.episodes.offline,webEvents:(s.webNotifications||[]).slice(-100),telegram:telegramStatus(s,now,client,env)};}
 export class GreenSyncMonitor {
   constructor(state,env){this.state=state;this.env=env;this.queue=Promise.resolve();this.history=new HistoryStore(state.storage);}
   fetch(req){const run=()=>this.handle(req);const p=this.queue.then(run,run);this.queue=p.catch(()=>{});return p;}

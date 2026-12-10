@@ -8,12 +8,12 @@ const client = readFileSync(new URL('greensync-http.js',root),'utf8');
 const config = readFileSync(new URL('farm-config.js',root),'utf8');
 const scripts = readFileSync(new URL('scripts.js',root),'utf8');
 const firmware = readFileSync(firmwareUrl,'utf8');
-test('site contains history overview/detail and door D12 controls without Telegram UI',()=>{
+test('site contains history overview/detail and door D12 controls and the Telegram panel',()=>{
   for(const id of ['gsHistorySummary','gsHistoryChart','gsHistoryHours','gsHistoryMetric','doorSyncToggle','doorOpenButton','doorCloseButton']) assert.ok(html.includes(`id="${id}"`),id);
   assert.ok(html.includes('Lịch sử môi trường'));
   assert.match(html,/history\.js/);
   assert.match(html,/history\.css/);
-  assert.ok(!html.includes('Thông báo Telegram'));
+  for(const id of ['telegramPanel','telegramLink','telegramTest','telegramToggle','telegramUnlink']) assert.ok(html.includes(`id="${id}"`),id);
 });
 test('MQTT username is fixed to greensync and door channels are reserved',()=>{
   assert.match(config,/username: 'greensync'/);
