@@ -5,7 +5,7 @@ import {defaultModel,validConfig,modelURL,readMetadata,nextConfig,validateScores
 import {telegramReady,validWebhook,telegramStatus,telegramLink,telegramUnlink,telegramToggle,telegramChats,claimTelegram,telegramTest,telegramUpdate,sendTelegram} from './telegram.js';
 // Telegram is deliberately retired; keep stored links and secrets for rollback only.
 const TELEGRAM_ENABLED=false;
-const COOLDOWN=15*60_000, STALE=30_000, OFFLINE=120_000;
+const COOLDOWN=15*60_000, STALE=30_000, OFFLINE=120_000;const TEST_COOLDOWN=60000;
 const validClient=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const recipientEmails=s=>[...new Map(Object.values(s.recipients||{}).filter(emailOk).map(e=>[e.toLowerCase(),e])).values()];
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
@@ -66,7 +66,7 @@ function claim(s,events,now,onlyEmail=null,_telegramEnabled=false){
   for(const [k,t] of Object.entries(s.lastAttempts))if(now-t>7*86400000)delete s.lastAttempts[k];
   const out=[];
   for(const e of events){
-    if(now-(s.lastAttempts[e.kind]??-Infinity)<COOLDOWN||s.daily>=60)continue;
+    if(now-(s.lastAttempts[e.kind]??-Infinity)<(e.kind==='email:test'?TEST_COOLDOWN:COOLDOWN)||s.daily>=60)continue;
     const emails=e.webOnly?[]:(onlyEmail?[onlyEmail]:recipientEmails(s)).slice(0,Math.max(0,60-s.mailDaily));
     const telegram=[]; // Telegram is retired; never send even if old links/secrets remain.
     if((e.emailOnly||e.kind==='email:test')&&!emails.length)continue;
@@ -130,7 +130,7 @@ export class GreenSyncMonitor {
       s.sensor={...data,at:now,observedAt:v.observedAt};jobs=claim(s,collectEvents(s,now,'sensor'),now,null,telegramEnabled);
     }
     else if(p==='/tick'){try{if(this.state.storage.blob)await this.history.cleanup(Math.floor(now/1000));}catch{console.warn('GreenSync history cleanup unavailable');}jobs=claim(s,collectEvents(s,now,'tick'),now,null,telegramEnabled);}
-    else if(p==='/test'){const email=s.recipients[client];if(!email)return fail('Chưa lưu email người nhận.');jobs=claim(s,[evt('email:test','GreenSync · Thử email','Đây là thông báo kiểm tra do người quản trị yêu cầu.',now)],now,email);if(!jobs.length)return fail('Vui lòng chờ 15 phút hoặc kiểm tra giới hạn gửi hôm nay.',429);}
+    else if(p==='/test'){const email=s.recipients[client];if(!email)return fail('Chưa lưu email người nhận.');jobs=claim(s,[evt('email:test','GreenSync · Thử email','Đây là thông báo kiểm tra do người quản trị yêu cầu.',now)],now,email);if(!jobs.length)return fail('Vừa gửi thử, chờ 1 phút rồi bấm lại (hoặc đã hết giới hạn 60 thư hôm nay).',429);}
     else if(p==='/delivery'){s.delivery={at:now,email:typeof v.email==='string'?v.email.slice(0,40):'unknown',push:isNum(v.push,0,200)?v.push:0,telegram:isNum(v.telegram,0,20)?v.telegram:0,telegramFailed:isNum(v.telegramFailed,0,20)?v.telegramFailed:0};}
     else if(p==='/weather'){if(typeof v.id!=='string'||v.id.length>100||typeof v.title!=='string'||typeof v.body!=='string')return fail('Dữ liệu thời tiết không hợp lệ.');if(!(s.weatherSeen||[]).includes(v.id)){jobs=claim(s,[{...evt('weather:'+v.id,v.title.slice(0,120),v.body.slice(0,250),now,{level:'info',webOnly:true})}],now);if(jobs.length)s.weatherSeen=[...(s.weatherSeen||[]),v.id].slice(-100);}}
     else return fail('Không tìm thấy endpoint.',404);
