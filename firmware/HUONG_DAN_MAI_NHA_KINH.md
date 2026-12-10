@@ -38,19 +38,19 @@ Mẹo: đổi `ROOF_SPEED_US` thì phải đo lại hai thời gian `ROOF_OPEN_M
 4. Nhiệt độ ≥ 35 °C → mở; đóng lại khi < 32 °C.
 5. Còn lại → đóng.
 Mái chỉ đổi trạng thái cách nhau ≥ 60 giây, trừ khi đóng khẩn cấp (mục 1, 2).
-Chế độ thủ công: điều khiển bằng kênh MQTT `V22` (1 = mở, 0 = đóng); vẫn tự đóng khi mưa lớn.
+Điều khiển trên web (mục **Điều khiển → Cửa nhà kính**): nút **Mở cửa** (gửi `V23 = 90`) mở mái, **Đóng cửa** (`V23 = 0`) đóng mái; bấm nút thì mái chuyển sang bấm tay. Bật công tắc **Đồng bộ cửa** (`V22 = 1`) để mái quay lại tự động theo mưa và nhiệt độ. Dù bấm tay, mái vẫn tự đóng khi mưa lớn.
 
 ## Dữ liệu gửi đi
-- `V23`: độ ướt cảm biến mưa (%).
-- `V19`: thêm `roof: {open, moving, pos, rain_state, reason}` và `outputs.roof` (`moving` = đang quay, `pos` = vị trí ước lượng 0–100%).
+- `V24`: độ ướt cảm biến mưa (%).
+- `V19`: thêm `door_open`, `door_sync_fan`, `door_moving` (để web hiện trạng thái cửa) và `roof: {open, auto, moving, pos, rain_state, reason}` và `outputs.roof` (`moving` = đang quay, `pos` = vị trí ước lượng 0–100%).
 - LCD có thêm trang "MAI: MO/DONG/DANG MO/DANG DONG – MUA: KHO/CO MUA/MUA LON".
 
 ## Kiểm tra trước khi dùng
-1. Canh thời gian servo 360°: để mái ĐÓNG, bật mạch, chuyển sang chế độ thủ công, gửi `V22 = 1` (mở) và xem mái mở đủ chưa; rồi gửi `V22 = 0` (đóng). Sửa `ROOF_OPEN_MS` / `ROOF_CLOSE_MS` cho tới khi mở đủ và đóng kín, không bị ép vào chặn. Lần đầu nên đặt thời gian ngắn (ví dụ 800) rồi tăng dần.
-2. Tấm mưa khô → V23 gần 0%; nhỏ vài giọt → 30–60%; dội nước → > 75%. Nếu ngược, đặt `RAIN_INVERT = False`.
+1. Canh thời gian servo 360°: để mái ĐÓNG, bật mạch, bấm **Mở cửa** trên web và xem mái mở đủ chưa; rồi bấm **Đóng cửa**. Sửa `ROOF_OPEN_MS` / `ROOF_CLOSE_MS` cho tới khi mở đủ và đóng kín, không bị ép vào chặn. Lần đầu nên đặt thời gian ngắn (ví dụ 800) rồi tăng dần.
+2. Tấm mưa khô → V24 gần 0%; nhỏ vài giọt → 30–60%; dội nước → > 75%. Nếu ngược, đặt `RAIN_INVERT = False`.
 3. Hơ nóng DHT20 lên 35 °C → mái mở; để nguội < 32 °C → đóng.
 4. Rút dây cảm biến mưa → mái đóng.
 
 ## Giới hạn
 Tấm giọt mưa đo "độ ướt", không đo lượng mưa (mm/h), nên "mưa lớn" chỉ là ước lượng. Muốn chính xác hơn: dùng cảm biến đo mưa kiểu gầu lật, hoặc kết hợp lượng mưa từ Open-Meteo mà website đã có.
-Website chưa có nút mở/đóng mái; cần thêm vào `site/` nếu muốn điều khiển trên web.
+Nếu chỉ chạy firmware chính `GreenSync_OhStem_Final.py` (không có cảm biến mưa), servo 360° ở D12 cũng đã được sửa: chỉnh `DOOR_OPEN_MS`, `DOOR_CLOSE_MS`, `DOOR_SPEED`, `DOOR_OPEN_DIR`, `DOOR_STOP_ANGLE` ở đầu file.

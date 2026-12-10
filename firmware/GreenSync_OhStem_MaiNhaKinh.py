@@ -70,10 +70,10 @@ COMMANDS = {'V5':'light', 'V6':'pump', 'V7':'fan', 'V8':'mode',
             'V12':'lightOn', 'V13':'lightOff', 'V14':'soilDry',
             'V15':'pumpDuration', 'V16':'fanOn', 'V17':'fanOff',
             'V18':'irrigation', 'V20':'clock', 'V21':'ricePump',
-            'V22':'roof'}
+            'V22':'doorSync', 'V23':'door'}   # trung kenh voi nut 'Cua nha kinh' tren web
 SENSOR_TOPICS = [('soilOne','V1'), ('temperature','V2'), ('humidity','V3'),
                  ('lightLux','V4'), ('co2Ppm','V9'), ('light','V11'),
-                 ('rain','V23')]
+                 ('rain','V24')]
 DEFAULT_THRESHOLDS = {'lightOn': 3, 'lightOff': 5, 'soilDry': 40,
                       'pumpDuration': 5, 'fanOn': 42, 'fanOff': 26}
 # Default light thresholds 3%/5% = original 30/50 lux at the initial 1000-lux scale.
@@ -138,6 +138,7 @@ rain_candidate = None
 rain_candidate_at = None
 roof_moved_at = None
 roof_reason = 'chua khoi dong'
+roof_auto = True            # web 'Dong bo cua' (V22): 1 = mai tu dong theo mua/nhiet, 0 = bam tay
 
 
 # Vi tri mai uoc luong theo thoi gian quay: 0.0 = dong het, 1.0 = mo het.
@@ -289,7 +290,7 @@ def roof_target(fresh):
 def apply_roof():
     if roof_pwm is None: return
     fresh = last_sample is not None and time.ticks_diff(time.ticks_ms(), last_sample) <= 12000
-    if manual_mode:
+    if manual_mode or not roof_auto:
         # Che do thu cong van tu dong dong mai khi mua lon de bao ve cay.
         if rain_state == 'mua_lon' and outputs['roof'] is not False:
             set_roof(False, 'mua lon: tu dong dong (an toan)')
@@ -521,7 +522,7 @@ def as_text(value):
 
 
 def apply_command(channel, payload):
-    global manual_mode, irrigation, error_text, thresholds
+    global manual_mode, irrigation, error_text, thresholds, roof_auto
     key = COMMANDS.get(channel)
     error_text = ''
     if key in RELAY_MAP:
@@ -538,12 +539,17 @@ def apply_command(channel, payload):
             elif not start_rice_pump(MAX_PUMP_SECONDS) and outputs['ricePump'] is not True:
                 error_text = 'Medicine pump unavailable'
         else: set_output(key, payload == '1')
-    elif key == 'roof':
+    elif key == 'doorSync':
+        # Web bat "Dong bo cua" -> mai tu dong; tat -> giu nguyen, cho bam tay.
         if payload not in ('0','1'): return
+        roof_auto = payload == '1'
+    elif key == 'door':
+        # Nut "Mo cua 90" / "Dong cua 0" tren web: 90 = mo mai, 0 = dong mai (chuyen sang bam tay).
+        if payload not in ('0','90'): error_text = 'Invalid door angle'; return
         if roof_pwm is None: error_text = 'Roof not installed'; return
-        if not manual_mode: error_text = 'Select manual mode first'; return
-        if payload == '1' and rain_state == 'mua_lon': error_text = 'Heavy rain: roof stays closed'; return
-        set_roof(payload == '1', 'thu cong tu web', True)
+        if payload == '90' and rain_state == 'mua_lon': error_text = 'Heavy rain: roof stays closed'; return
+        roof_auto = False
+        set_roof(payload == '90', 'thu cong tu web', True)
     elif key == 'mode':
         if payload not in ('0','1'): return
         new = payload == '1'
@@ -752,7 +758,8 @@ def snapshot():
             'outputs':outputs,'thresholds':thresholds,
             'sensors':sensors if fresh else {k:None for k,_ in SENSOR_TOPICS},
             'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'camera':camera_snapshot(),
-            'roof':{'open':outputs['roof'],'moving':roof_dir != 0,'pos':round(roof_pos*100),'rain_state':rain_state,'reason':roof_reason}}
+            'door_open':outputs['roof'],'door_sync_fan':roof_auto,'door_moving':roof_dir != 0,'door_error':roof_pwm is None,
+            'roof':{'open':outputs['roof'],'auto':roof_auto,'moving':roof_dir != 0,'pos':round(roof_pos*100),'rain_state':rain_state,'reason':roof_reason}}
 
 
 async def task_network():
