@@ -1,5 +1,5 @@
 /* GreenSync V2.1 PWA shell + Push inbox. No MQTT/camera requests cached. */
-const CACHE_NAME = 'greensync-static-gs1-history-20261210-v10-telegram';
+const CACHE_NAME = 'greensync-static-gs1-history-20261210-v11-tg-diag';
 const PUSH_LOG_CACHE = 'agrinova-push-log-v1';
 const APP_SHELL = [
   './history.css', './history.js',

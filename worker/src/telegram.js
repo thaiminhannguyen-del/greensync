@@ -23,7 +23,13 @@ export function telegramState(s,now){
   const day=new Date(now+7*3600000).toISOString().slice(0,10);if(t.day!==day){t.day=day;t.daily=0;}
   return t;
 }
-export function telegramStatus(s,now,client,env){const t=telegramState(s,now);return {configured:telegramReady(env),username:BOT_USERNAME,linked:!!t.links[client],enabled:!!t.links[client]&&t.paused[t.links[client]]!==true,pendingUntil:t.pending[client]?.expiresAt||null};}
+export function telegramProblem(env){
+  const tk=env.TELEGRAM_BOT_TOKEN,sc=env.TELEGRAM_WEBHOOK_SECRET;
+  if(!tk)return 'token_missing';if(!validToken(tk))return 'token_format';
+  if(!sc)return 'secret_missing';if(!validSecret(sc))return sc.length<32?'secret_short':'secret_chars';
+  return null;
+}
+export function telegramStatus(s,now,client,env){const t=telegramState(s,now);return {configured:telegramReady(env),problem:telegramProblem(env),username:BOT_USERNAME,linked:!!t.links[client],enabled:!!t.links[client]&&t.paused[t.links[client]]!==true,pendingUntil:t.pending[client]?.expiresAt||null};}
 export function telegramLink(s,now,client){
   const t=telegramState(s,now);if(t.links[client])return {error:'Đã liên kết. Hủy liên kết trước nếu muốn đổi tài khoản.',status:409};
   if(Object.keys(t.links).length>=MAX_LINKS)return {error:'Đã đạt giới hạn 20 đăng ký Telegram.',status:409};

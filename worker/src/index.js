@@ -1,3 +1,4 @@
+import {telegramProblem} from './telegram.js';
 import {handleMonitor,handleHistory,handleTelegramWebhook,monitorTick,monitorWeather,GreenSyncMonitor} from './monitor.js';
 export {GreenSyncMonitor};
 import { handleBridge } from './bridge.js';
@@ -133,7 +134,7 @@ export default {
       catch(error){console.warn('Weather unavailable:',String(error).slice(0,100));
         return responseJson({ok:false,error:'Dự báo thời tiết tạm thời chưa khả dụng.'},503,cors);}
     }
-    if(request.method==='GET'&&path==='/api/health')return responseJson({ok:true,service:'GreenSync Push',ready:Boolean(env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.PUSH_PAIRING_CODE&&env.INGEST_TOKEN)},200,cors);
+    if(request.method==='GET'&&path==='/api/health')return responseJson({ok:true,service:'GreenSync Push',ready:Boolean(env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.PUSH_PAIRING_CODE&&env.INGEST_TOKEN),telegram:telegramProblem(env)||'ok',email:env.MAIL_WEBAPP_URL&&typeof env.MAIL_SHARED_SECRET==='string'&&env.MAIL_SHARED_SECRET.length>=32?'ok':'not_configured'},200,cors);
     if(request.method==='GET'&&path==='/api/vapid'){
       if(!env.VAPID_PUBLIC_KEY)return responseJson({error:'VAPID chưa được cấu hình.'},503,cors);
       return responseJson({publicKey:env.VAPID_PUBLIC_KEY},200,cors);
