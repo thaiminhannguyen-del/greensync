@@ -5,7 +5,7 @@ Firmware: `GreenSync_OhStem_MaiNhaKinh.py` (hoặc `.json` để mở trong OhSt
 ## Đấu dây
 | Thiết bị | Chân YOLO UNO | Ghi chú |
 |---|---|---|
-| Servo mái **360° (quay liên tục)**, ví dụ MG996R 360 / FS90R – dây tín hiệu | D3 | Nguồn 5V RIÊNG ≥ 2A, nối chung GND với mạch |
+| Servo mái **360° (quay liên tục)**, ví dụ MG996R 360 / FS90R – dây tín hiệu | D12 | Nguồn 5V RIÊNG ≥ 2A, nối chung GND với mạch |
 | Cảm biến mưa (tấm giọt mưa) – chân AO | A1 | Đặt NGOÀI mái, nghiêng ~30° để nước thoát |
 Nếu chân khác, sửa `ROOF_SERVO_PIN_NAME`, `RAIN_PIN_NAME`. A1 trùng camera UART nên chỉ chạy khi `CAMERA_MODE = 'off'`.
 

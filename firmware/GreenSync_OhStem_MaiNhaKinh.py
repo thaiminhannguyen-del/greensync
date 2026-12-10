@@ -20,11 +20,11 @@ CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 
 # ---------------- MAI NHA KINH (servo) + CAM BIEN MUA ----------------
-# Servo mo/dong mai: tin hieu D3, nguon 5V RIENG (khong lay tu mach), noi chung GND.
+# Servo 360 mo/dong mai: tin hieu D12, nguon 5V RIENG (khong lay tu mach), noi chung GND.
 # Cam bien mua (tam cam bien giot mua, ngo ra analog AO) noi A1, dat BEN NGOAI mai.
 # A1 trung voi camera UART: chi dung khi CAMERA_MODE = 'off'.
 ROOF_ENABLED = True
-ROOF_SERVO_PIN_NAME = 'D3_PIN'   # doi neu servo cam chan khac
+ROOF_SERVO_PIN_NAME = 'D12_PIN'   # doi neu servo cam chan khac
 RAIN_PIN_NAME = 'A1_PIN'
 # SERVO 360 DO (quay lien tuc): khong ra lenh "goc", ma ra lenh "chieu + toc do" roi
 # chay trong mot khoang thoi gian, sau do DUNG. Chinh 4 so duoi day theo mo hinh that.
