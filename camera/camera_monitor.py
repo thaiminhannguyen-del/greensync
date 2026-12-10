@@ -1,5 +1,5 @@
 """Local, read-only camera station. No GPIO, no public listener, no LAN proxy outside /stream.
-Run: python camera/camera_monitor.py --worker https://YOUR-WORKER.workers.dev
+Run: python camera/camera_monitor.py   (or double-click CHAY_TRAM_CAMERA.bat on Windows)
 """
 import argparse
 import ipaddress
@@ -97,7 +97,8 @@ class Handler(BaseHTTPRequestHandler):
             name=u.path.rsplit('/',1)[-1]
             if u.path!='/api/monitor/'+name or API.get(name)!=self.command:return self.error(404,'Route not allowed')
             auth=self.headers.get('Authorization','')
-            if not auth.startswith('Bearer ') or not 19<=len(auth)<=512:return self.error(401,'Pairing code required')
+            if self.command=='POST' and (not auth.startswith('Bearer ') or not 19<=len(auth)<=512):return self.error(401,'Pairing code required')
+            if auth and not (auth.startswith('Bearer ') and len(auth)<=512):return self.error(401,'Invalid pairing code')
             data=None
             if self.command=='POST':
                 try:n=int(self.headers.get('Content-Length','0'))
@@ -105,7 +106,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0<n<=MAX_BODY:return self.error(413,'Invalid body size')
                 data=self.rfile.read(n)
             try:
-                req=urllib.request.Request(self.server.worker+u.path,data=data,method=self.command,headers={'Authorization':auth,'X-GS-Client':self.headers.get('X-GS-Client',''),'Content-Type':'application/json','Accept':'application/json'})
+                hdr={'X-GS-Client':self.headers.get('X-GS-Client',''),'Content-Type':'application/json','Accept':'application/json'}
+                if auth:hdr['Authorization']=auth
+                req=urllib.request.Request(self.server.worker+u.path,data=data,method=self.command,headers=hdr)
                 try:res=OPENER.open(req,timeout=25)
                 except urllib.error.HTTPError as e:res=e
                 with res:
@@ -118,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
     do_POST=process
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--worker',default='https://THAY-TEN-SITE.netlify.app');parser.add_argument('--no-open',action='store_true');a=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--worker',default='https://greensync-thpthothiky.netlify.app');parser.add_argument('--no-open',action='store_true');a=parser.parse_args()
     worker=validate_worker(a.worker)
     with ThreadingHTTPServer((HOST,PORT),Handler) as server:
         server.worker=worker
