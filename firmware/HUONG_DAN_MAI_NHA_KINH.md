@@ -30,7 +30,7 @@ Servo quay theo từng chặng, mỗi chặng có **góc tới** và **tốc đ�
 4. Nhiệt độ ≥ 35 °C → mở; đóng lại khi < 32 °C.
 5. Còn lại → đóng.
 Mái chỉ đổi trạng thái cách nhau ≥ 60 giây, trừ khi đóng khẩn cấp (mục 1, 2).
-Điều khiển trên web (mục **Điều khiển → Cửa nhà kính**): nút **Mở cửa** (gửi `V23 = 90`) mở mái, **Đóng cửa** (`V23 = 0`) đóng mái; bấm nút thì mái chuyển sang bấm tay. Bật công tắc **Đồng bộ cửa** (`V22 = 1`) để mái quay lại tự động theo mưa và nhiệt độ. Dù bấm tay, mái vẫn tự đóng khi mưa lớn.
+Điều khiển trên web (mục **Điều khiển → Cửa nhà kính**): nút **Mở** (gửi `V23 = 90`) mở mái, **Đóng** (`V23 = 0`) đóng mái; bấm nút thì mái chuyển sang bấm tay. Bật công tắc **Đồng bộ cửa** (`V22 = 1`) để mái quay lại tự động theo mưa và nhiệt độ. Dù bấm tay, mái vẫn tự đóng khi mưa lớn.
 
 ## Dữ liệu gửi đi
 - `V24`: độ ướt cảm biến mưa (%).
@@ -38,7 +38,7 @@ Mái chỉ đổi trạng thái cách nhau ≥ 60 giây, trừ khi đóng khẩn
 - LCD có thêm trang "MAI: MO/DONG/DANG MO/DANG DONG – MUA: KHO/CO MUA/MUA LON".
 
 ## Kiểm tra trước khi dùng
-1. Bấm **Mở cửa · 90°** trên web, xem mái nâng đủ chưa; bấm **Đóng cửa · 0°**, xem đóng kín chưa. Chỉnh góc trong `ROOF_OPEN_STEPS` / `ROOF_CLOSE_STEPS` cho khớp, tránh servo bị kẹt vào khung (nóng, cháy servo).
+1. Bấm **Mở** trên web, xem mái nâng đủ chưa; bấm **Đóng**, xem đóng kín chưa. Chỉnh góc trong `ROOF_OPEN_STEPS` / `ROOF_CLOSE_STEPS` cho khớp, tránh servo bị kẹt vào khung (nóng, cháy servo).
 2. Tấm mưa khô → V24 gần 0%; nhỏ vài giọt → 30–60%; dội nước → > 75%. Nếu ngược, đặt `RAIN_INVERT = False`.
 3. Hơ nóng DHT20 lên 35 °C → mái mở; để nguội < 32 °C → đóng.
 4. Rút dây cảm biến mưa → mái đóng.

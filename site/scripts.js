@@ -1126,7 +1126,7 @@
 
   function setDoorManual(angle) {
     if(!gsReady()) { renderDoorControls(); return; }
-    if(publishChannel('door',String(angle))) addAlertThrottled('door-manual-'+angle,'Cửa nhà kính',angle===90?'Đã gửi lệnh mở cửa 90°.':'Đã gửi lệnh đóng cửa 0°.','info','fa-door-open',5000);
+    if(publishChannel('door',String(angle))) addAlertThrottled('door-manual-'+angle,'Cửa nhà kính',angle===90?'Đã gửi lệnh mở cửa.':'Đã gửi lệnh đóng cửa.','info','fa-door-open',5000);
   }
 
   function renderDoorControls() {
@@ -1134,7 +1134,7 @@
     if(elements.doorSyncToggle)elements.doorSyncToggle.disabled=!gsReady();
     if(elements.doorOpenButton)elements.doorOpenButton.disabled=!gsReady();
     if(elements.doorCloseButton)elements.doorCloseButton.disabled=!gsReady();
-    const status=state.controls.doorOpen===true?'Đang mở · 90°':state.controls.doorOpen===false?'Đang đóng · 0°':'Chưa nhận trạng thái';
+    const status=state.controls.doorOpen===true?'Đang mở':state.controls.doorOpen===false?'Đang đóng':'Chưa nhận trạng thái';
     setText('doorStatus',`${status} · ${state.controls.doorSyncFan?'Đồng bộ với quạt':'Điều khiển thủ công'}`);
   }
 
