@@ -169,7 +169,8 @@ export async function handleTelegramWebhook(req,env,ctx){
 export async function handleMonitor(req,env,push,ctx){
   const p=new URL(req.url).pathname.replace('/api/monitor/','');
   // Read-only status is public so the dashboard opens without a code; every change still needs the code.
-  if(!(p==='status'&&req.method==='GET')&&!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);if(!TELEGRAM_ENABLED&&p.startsWith('telegram-'))return fail('Telegram đã ngừng cung cấp.',410);
+  if(!(p==='status'&&req.method==='GET')&&!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);
+  if(p==='push-test'){if(req.method!=='POST')return fail('Phương thức không hỗ trợ.',405);if(!env.VAPID_PUBLIC_KEY||!env.VAPID_PRIVATE_KEY||!env.VAPID_SUBJECT)return fail('Máy chủ chưa đủ VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.',503);try{const r=await push({kind:'push:test',id:crypto.randomUUID(),title:'GreenSync · Thử thông báo',body:'Thông báo đẩy trên điện thoại đang hoạt động.',level:'info',t:Date.now(),action:null},env);return json({ok:true,push:r});}catch(e){return fail('Gửi thông báo đẩy thất bại.',502);}}if(!TELEGRAM_ENABLED&&p.startsWith('telegram-'))return fail('Telegram đã ngừng cung cấp.',410);
   if(!['status','settings','vision','sensor','test','model','model-alerts','model-names','model-translate','telegram-link','telegram-unlink','telegram-test','telegram-toggle'].includes(p))return fail('Không tìm thấy endpoint.',404);
   if((p==='status'?req.method!=='GET':req.method!=='POST'))return fail('Phương thức không hỗ trợ.',405);
   let data;if(req.method==='POST'){try{data=await body(req);}catch{return fail('JSON không hợp lệ.');}}
