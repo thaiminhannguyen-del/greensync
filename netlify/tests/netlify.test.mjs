@@ -36,7 +36,7 @@ test('YOLO UNO gửi số đo -> lưu lịch sử trong Netlify Blobs -> đọc 
   assert.equal(s.samples,1);assert.equal(s.averages.co2Ppm,510);
   const csv=await(await call('/api/history/export?username=greensync&metric=temperature&hours=24',{token:PAIR})).text();
   assert.match(csv,/31.5,72,43,8200,55,510/);
-  assert.equal((await call('/api/history?username=greensync',{token:'wrong-token-xxxxxxxx'})).status,401);
+  assert.equal((await call('/api/history?username=greensync',{token:'wrong-token-xxxxxxxx'})).status,200);
   assert.equal((await call('/api/bridge/device/telemetry',{method:'POST',token:DEVICE,body:telemetry(1)})).status,409);
 });
 test('website gửi lệnh -> YOLO UNO nhận lệnh -> xác nhận; chặn website lạ',async()=>{

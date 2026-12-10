@@ -117,6 +117,14 @@ body.gs3{margin:0;background:var(--g-bg);color:var(--g-ink);font:15.5px/1.55 "Op
  .gs-status{margin-left:auto}
  .gs3 .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* thanh trên: chip trạng thái gọn, xuống 2 hàng sớm hơn để không tràn ngang ở 100% */
+.gs3 .gs-status .status-chip--mqtt{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.gs3 .gs-status .status-chip--mqtt span,.gs3 .gs-status .status-chip--mqtt{white-space:nowrap}
+@media(max-width:1900px) and (min-width:901px){
+ .gs-top__bar{flex-wrap:wrap;row-gap:6px}
+ .gs-nav{order:3;width:100%;overflow-x:auto;justify-content:center;padding-bottom:4px}
+ .gs-status{margin-left:auto}
+}
 @media(max-width:900px){
  .gs-hero{grid-template-columns:minmax(0,1fr)}
  .gs-hero__art{display:none}

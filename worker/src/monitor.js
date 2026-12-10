@@ -167,7 +167,9 @@ export async function handleTelegramWebhook(req,env,ctx){
   return json({ok:true});
 }
 export async function handleMonitor(req,env,push,ctx){
-  if(!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);const p=new URL(req.url).pathname.replace('/api/monitor/','');if(!TELEGRAM_ENABLED&&p.startsWith('telegram-'))return fail('Telegram đã ngừng cung cấp.',410);
+  const p=new URL(req.url).pathname.replace('/api/monitor/','');
+  // Read-only status is public so the dashboard opens without a code; every change still needs the code.
+  if(!(p==='status'&&req.method==='GET')&&!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);if(!TELEGRAM_ENABLED&&p.startsWith('telegram-'))return fail('Telegram đã ngừng cung cấp.',410);
   if(!['status','settings','vision','sensor','test','model','model-alerts','model-names','model-translate','telegram-link','telegram-unlink','telegram-test','telegram-toggle'].includes(p))return fail('Không tìm thấy endpoint.',404);
   if((p==='status'?req.method!=='GET':req.method!=='POST'))return fail('Phương thức không hỗ trợ.',405);
   let data;if(req.method==='POST'){try{data=await body(req);}catch{return fail('JSON không hợp lệ.');}}
@@ -207,9 +209,9 @@ export async function recordBridgeTelemetry(v,env,push,ctx){
   return {stored:data.history?.stored===true,events:outbound.length};
 }
 
-// Read-only history endpoint uses the existing monitor permission and same per-device DO.
+// Read-only history endpoint, same per-device DO.
 export async function handleHistory(req,env){
-  if(!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);
+  // History is read-only sensor data: public, so judges can open charts without a pairing code.
   if(req.method!=='GET')return fail('Phương thức không hỗ trợ.',405);
   const u=new URL(req.url),o=stub(env);if(!o)return fail('Chưa có binding MONITOR_STATE.',503);
   return o.fetch(new Request('https://monitor.internal/'+(u.pathname==='/api/history/export'?'history-export':u.pathname==='/api/history/summary'?'history-summary':'history')+u.search));
