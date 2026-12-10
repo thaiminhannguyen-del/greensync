@@ -23,10 +23,11 @@ CAMERA_MODE = 'off'
 CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
-# ---- CUA / MAI NHA KINH: SERVO 360 DO (quay lien tuc) o chan D12 ----
-# Servo 360 khong quay toi "goc": 90 = DUNG, >90 quay mot chieu, <90 quay chieu kia.
-# Code quay trong mot khoang thoi gian roi dung. Chinh cac so duoi day theo mo hinh.
-DOOR_SERVO_360 = True          # False neu doi lai servo 180 do thuong (0 = dong, 90 = mo)
+# ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
+DOOR_OPEN_ANGLE = 70           # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
+DOOR_CLOSED_ANGLE = 0          # goc khi DONG
+# Neu sau nay doi sang servo 360 do (quay lien tuc): dat True va chinh cac so DOOR_*_MS ben duoi.
+DOOR_SERVO_360 = False
 DOOR_OPEN_MS = 1500            # thoi gian quay de MO het (ms). Mo chua du -> tang
 DOOR_CLOSE_MS = 1500           # thoi gian quay de DONG het (ms)
 DOOR_SPEED = 40                # toc do: 10 = cham ... 90 = nhanh nhat
@@ -286,7 +287,7 @@ def set_door(opened, force=False):
             door_tick_at = time.ticks_ms()
             print('SERVO D12:', 'MO' if opened else 'DONG')
         else:
-            servo_D12.servo_write(90 if opened else 0)
+            servo_D12.servo_write(clamp(DOOR_OPEN_ANGLE if opened else DOOR_CLOSED_ANGLE, 0, 180))
         door_open=opened
         door_error=False
         return True
