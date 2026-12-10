@@ -21,11 +21,11 @@ CAMERA_HOLD_MS = 2000
 
 # ---------------- MAI NHA KINH (servo) + CAM BIEN MUA ----------------
 # Servo 360 mo/dong mai: tin hieu D12, nguon 5V RIENG (khong lay tu mach), noi chung GND.
-# Cam bien mua (tam cam bien giot mua, ngo ra analog AO) noi A1, dat BEN NGOAI mai.
-# A1 trung voi camera UART: chi dung khi CAMERA_MODE = 'off'.
+# Cam bien mua (tam cam bien giot mua, ngo ra analog AO) noi A3, dat BEN NGOAI mai.
+# A3 khong trung camera (A1/A2) hay cam bien dat (A0): dung chung voi camera duoc.
 ROOF_ENABLED = True
 ROOF_SERVO_PIN_NAME = 'D12_PIN'   # doi neu servo cam chan khac
-RAIN_PIN_NAME = 'A1_PIN'
+RAIN_PIN_NAME = 'A3_PIN'
 # SERVO 360 DO (quay lien tuc): khong ra lenh "goc", ma ra lenh "chieu + toc do" roi
 # chay trong mot khoang thoi gian, sau do DUNG. Chinh 4 so duoi day theo mo hinh that.
 ROOF_OPEN_MS = 1500              # thoi gian quay de mai MO het (ms). Tang neu mo chua du.
@@ -125,7 +125,7 @@ lcd1602 = optional_device('LCD1602', LCD1602)
 co2_sensor = optional_device('ACD1100', lambda: ACD1100(i2c_bus=i2c_bus)) if i2c_bus is not None else None
 
 # ---------------- MAI NHA KINH ----------------
-roof_ready = ROOF_ENABLED and CAMERA_MODE == 'off'
+roof_ready = ROOF_ENABLED
 ROOF_SERVO_PIN = globals().get(ROOF_SERVO_PIN_NAME) if roof_ready else None
 RAIN_PIN = globals().get(RAIN_PIN_NAME) if roof_ready else None
 if roof_ready and (ROOF_SERVO_PIN is None or RAIN_PIN is None):

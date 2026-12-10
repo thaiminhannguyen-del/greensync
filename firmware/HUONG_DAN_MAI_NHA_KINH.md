@@ -6,8 +6,8 @@ Firmware: `GreenSync_OhStem_MaiNhaKinh.py` (hoặc `.json` để mở trong OhSt
 | Thiết bị | Chân YOLO UNO | Ghi chú |
 |---|---|---|
 | Servo mái **360° (quay liên tục)**, ví dụ MG996R 360 / FS90R – dây tín hiệu | D12 | Nguồn 5V RIÊNG ≥ 2A, nối chung GND với mạch |
-| Cảm biến mưa (tấm giọt mưa) – chân AO | A1 | Đặt NGOÀI mái, nghiêng ~30° để nước thoát |
-Nếu chân khác, sửa `ROOF_SERVO_PIN_NAME`, `RAIN_PIN_NAME`. A1 trùng camera UART nên chỉ chạy khi `CAMERA_MODE = 'off'`.
+| Cảm biến mưa (tấm giọt mưa) – chân AO | A3 | Đặt NGOÀI mái, nghiêng ~30° để nước thoát |
+Nếu chân khác, sửa `ROOF_SERVO_PIN_NAME`, `RAIN_PIN_NAME`. A3 không trùng chân camera (A1/A2) hay cảm biến đất (A0), nên mái chạy được cả khi bật camera.
 
 ## Servo 360° hoạt động thế nào
 Servo 360° không quay tới một "góc" được. Code chỉ ra lệnh **quay chiều nào, nhanh bao nhiêu**, quay trong một khoảng thời gian rồi **dừng**:
