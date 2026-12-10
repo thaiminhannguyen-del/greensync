@@ -26,10 +26,14 @@ CAMERA_HOLD_MS = 2000
 ROOF_ENABLED = True
 ROOF_SERVO_PIN_NAME = 'D12_PIN'   # doi neu servo cam chan khac
 RAIN_PIN_NAME = 'A3_PIN'
-ROOF_OPEN_ANGLE = 90             # goc khi mai MO (chinh theo mo hinh)
-ROOF_CLOSED_ANGLE = 0            # goc khi mai DONG
-ROOF_SPEED = 1                   # TOC DO: so do quay moi buoc. 1 = cham nhat, 5 = nhanh hon
+# Cach quay: danh sach (goc toi, toc do). Toc do 1 = cham nhat (1 do moi buoc), 100 = nhanh nhat (nhay thang).
+# DONG: 90 -> 15 cham (1), 15 -> 5 cham (1), 5 -> 0 nhanh (100).
+ROOF_CLOSE_STEPS = [(15, 1), (5, 1), (0, 100)]
+# MO: 0 -> 90 nhanh (100). Muon mo cham thi doi 100 thanh 1.
+ROOF_OPEN_STEPS = [(90, 100)]
 ROOF_STEP_MS = 30                # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
+ROOF_OPEN_ANGLE = ROOF_OPEN_STEPS[-1][0]      # goc cuoi khi MO (lay tu danh sach tren)
+ROOF_CLOSED_ANGLE = ROOF_CLOSE_STEPS[-1][0]   # goc cuoi khi DONG
 ROOF_HOT_OPEN = 35               # >= 35 do C: mo mai thoat nhiet
 ROOF_HOT_CLOSE = 32              # < 32 do C: dong lai (vung tre 3 do)
 RAIN_INVERT = True               # tam mua thuong cho gia tri CAO khi KHO -> dao lai
@@ -138,7 +142,7 @@ roof_auto = True            # web 'Dong bo cua' (V22): 1 = mai tu dong theo mua/
 
 
 roof_angle = None           # goc hien tai (None = chua biet, luc moi cap dien)
-roof_goal = None            # goc can toi
+roof_plan = []              # cac chang con lai: [(goc, toc do), ...]
 roof_step_at = 0
 
 
@@ -155,25 +159,37 @@ def servo_angle(angle):
 
 
 def roof_moving():
-    return roof_goal is not None and roof_angle != roof_goal
+    return len(roof_plan) > 0
+
+
+def make_plan(current, steps, closing):
+    # Chi giu cac chang nam phia truoc theo chieu quay (dao chieu giua chung van dung).
+    plan = []
+    for a, spd in steps:
+        a = clamp(int(a), 0, 180)
+        if (closing and a < current) or (not closing and a > current):
+            plan.append((a, clamp(int(spd), 1, 100)))
+    return plan
 
 
 def roof_tick():
-    # Quay CHAM: moi ROOF_STEP_MS ms nhich ROOF_SPEED do toi goc dich.
+    # Quay theo tung chang: moi ROOF_STEP_MS ms nhich toi diem ke tiep voi toc do cua chang do.
     global roof_angle, roof_step_at
-    if roof_pwm is None or not roof_moving(): return
+    if roof_pwm is None or not roof_plan: return
     now = time.ticks_ms()
     if time.ticks_diff(now, roof_step_at) < ROOF_STEP_MS: return
     roof_step_at = now
-    step = max(1, int(ROOF_SPEED))
-    if roof_angle < roof_goal: roof_angle = min(roof_goal, roof_angle + step)
-    else: roof_angle = max(roof_goal, roof_angle - step)
+    goal, spd = roof_plan[0]
+    if spd >= 100 or abs(goal - roof_angle) <= spd: roof_angle = goal
+    else: roof_angle += spd if goal > roof_angle else -spd
     servo_angle(roof_angle)
-    if roof_angle == roof_goal: print('ROOF da toi', roof_angle, 'do')
+    if roof_angle == goal:
+        roof_plan.pop(0)
+        if not roof_plan: print('ROOF da toi', roof_angle, 'do')
 
 
 def set_roof(open_, reason, force=False):
-    global roof_moved_at, roof_reason, error_text, roof_angle, roof_goal
+    global roof_moved_at, roof_reason, error_text, roof_angle, roof_plan
     if roof_pwm is None:
         outputs['roof'] = None
         return False
@@ -186,10 +202,10 @@ def set_roof(open_, reason, force=False):
             # Moi cap dien: chua biet servo o dau -> dua thang ve goc dich.
             servo_angle(target)
             roof_angle = target
-        roof_goal = target
+        roof_plan = make_plan(roof_angle, ROOF_OPEN_STEPS if open_ else ROOF_CLOSE_STEPS, not open_)
         outputs['roof'] = open_
         roof_moved_at = time.ticks_ms()
-        print('ROOF', 'MO' if open_ else 'DONG', '->', target, 'do (quay cham) -', reason)
+        print('ROOF', 'MO' if open_ else 'DONG', '->', roof_plan, '-', reason)
         return True
     except Exception as exc:
         outputs['roof'] = None

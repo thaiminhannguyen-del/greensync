@@ -24,10 +24,14 @@ CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 # ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
-DOOR_OPEN_ANGLE = 90           # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
-DOOR_CLOSED_ANGLE = 0          # goc khi DONG
-DOOR_SPEED = 1                 # TOC DO: so do quay moi buoc. 1 = cham nhat, 5 = nhanh hon
+# Cach quay: danh sach (goc toi, toc do). Toc do 1 = cham nhat (1 do moi buoc), 100 = nhanh nhat (nhay thang).
+# DONG: 90 -> 15 cham (1), 15 -> 5 cham (1), 5 -> 0 nhanh (100).
+DOOR_CLOSE_STEPS = [(15, 1), (5, 1), (0, 100)]
+# MO: 0 -> 90 nhanh (100). Muon mo cham thi doi 100 thanh 1.
+DOOR_OPEN_STEPS = [(90, 100)]
 DOOR_STEP_MS = 30              # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
+DOOR_OPEN_ANGLE = DOOR_OPEN_STEPS[-1][0]      # goc cuoi khi MO (lay tu danh sach tren)
+DOOR_CLOSED_ANGLE = DOOR_CLOSE_STEPS[-1][0]   # goc cuoi khi DONG
 
 from pins import *
 from relay_4chs import *
@@ -214,27 +218,39 @@ def load_settings():
             print('LOAD', file, exc)
 
 
-# Quay CHAM: moi DOOR_STEP_MS ms nhich DOOR_SPEED do toi goc dich.
+# Quay theo tung chang: moi DOOR_STEP_MS ms nhich toi diem ke tiep voi toc do cua chang do.
 door_angle = None              # goc hien tai (None = chua biet, luc moi cap dien)
-door_target = None             # goc can toi
+door_plan = []                 # cac chang con lai: [(goc, toc do), ...]
 door_step_at = 0
 
 
 def door_moving():
-    return door_target is not None and door_angle != door_target
+    return len(door_plan) > 0
+
+
+def make_plan(current, steps, closing):
+    # Chi giu cac chang nam phia truoc theo chieu quay (dao chieu giua chung van dung).
+    plan = []
+    for a, spd in steps:
+        a = clamp(int(a), 0, 180)
+        if (closing and a < current) or (not closing and a > current):
+            plan.append((a, clamp(int(spd), 1, 100)))
+    return plan
 
 
 def door_tick():
     global door_angle, door_step_at
-    if servo_D12 is None or not door_moving(): return
+    if servo_D12 is None or not door_plan: return
     now = time.ticks_ms()
     if time.ticks_diff(now, door_step_at) < DOOR_STEP_MS: return
     door_step_at = now
-    step = max(1, int(DOOR_SPEED))
-    if door_angle < door_target: door_angle = min(door_target, door_angle + step)
-    else: door_angle = max(door_target, door_angle - step)
+    goal, spd = door_plan[0]
+    if spd >= 100 or abs(goal - door_angle) <= spd: door_angle = goal
+    else: door_angle += spd if goal > door_angle else -spd
     servo_D12.servo_write(door_angle)
-    if door_angle == door_target: print('SERVO D12: da toi', door_angle, 'do')
+    if door_angle == goal:
+        door_plan.pop(0)
+        if not door_plan: print('SERVO D12: da toi', door_angle, 'do')
 
 
 def door_close_blocking():
@@ -257,7 +273,7 @@ async def task_door():
 
 
 def set_door(opened, force=False):
-    global door_open, door_error, error_text, door_angle, door_target
+    global door_open, door_error, error_text, door_angle, door_plan
     opened=bool(opened)
     if servo_D12 is None:
         if not door_error: print('SERVO D12 unavailable')
@@ -271,8 +287,8 @@ def set_door(opened, force=False):
             # Moi cap dien: chua biet servo dang o dau -> dua thang ve goc dich.
             servo_D12.servo_write(target)
             door_angle = target
-        door_target = target
-        print('SERVO D12:', 'MO' if opened else 'DONG', '->', target, 'do (quay cham)')
+        door_plan = make_plan(door_angle, DOOR_OPEN_STEPS if opened else DOOR_CLOSE_STEPS, not opened)
+        print('SERVO D12:', 'MO' if opened else 'DONG', '->', door_plan)
         door_open=opened
         door_error=False
         return True
