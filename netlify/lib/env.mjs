@@ -56,7 +56,10 @@ export function monitorNamespace(env,monitorStore,historyBlob){
 
 function readVars(){
   const g=globalThis.Netlify?.env;
-  return g?.toObject?g.toObject():{...process.env};
+  const raw=g?.toObject?g.toObject():{...process.env};
+  // Bỏ dấu cách/xuống dòng thừa khi dán mã vào giao diện Netlify.
+  for(const k of Object.keys(raw))if(typeof raw[k]==='string')raw[k]=raw[k].trim();
+  return raw;
 }
 export function makeEnv(overrides={},open=store){
   const vars=readVars();
