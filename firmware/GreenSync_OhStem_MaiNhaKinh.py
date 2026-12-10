@@ -12,6 +12,20 @@ MQTT_PASSWORD = ''
 LUX_FULL_SCALE = 1000.0
 MAX_PUMP_SECONDS = 60
 PUMP_COOLDOWN_MS = 60000
+# ---- CAM BIEN DO AM DAT (A0) - HIEU CHINH KHO / UOT ----
+# Mo cua so Console: moi 5 giay mach in dong "DAT A0: tho=... -> ...%".
+# B1: rut cam bien ra, lau kho, de ngoai khong khi -> ghi so "tho" vao SOIL_RAW_DRY.
+# B2: cam cam bien vao coc nuoc (khong qua vach) -> ghi so "tho" vao SOIL_RAW_WET.
+# De None = dung cach cu (phan tram tho 0-100 cua chan A0).
+# Neu cam bien nguoc (kho so lon, uot so nho) cong thuc van tu dung.
+SOIL_RAW_DRY = None
+SOIL_RAW_WET = None
+SOIL_PRINT_RAW = True
+# AN TOAN BOM: tuoi tu dong toi da SOIL_MAX_DRY_RUNS lan lien tiep ma do am dat
+# khong tang it nhat SOIL_MIN_RISE % thi NGUNG tuoi tu dong (cam bien co the bi
+# rut ra / dut day). Tu chay lai khi do am dat len tren nguong hoac khoi dong lai.
+SOIL_MAX_DRY_RUNS = 3
+SOIL_MIN_RISE = 3
 # Optional existing UART only. Off by default: full four-class recognition is on the camera station.
 # Use 'vision_a1_a2' ONLY if the previous AI Vision extension and wiring A1/A2 are already present.
 CAMERA_MODE = 'off'
@@ -472,6 +486,41 @@ def local_parts():
     epoch_adjust = 946684800 if time.gmtime(0)[0] == 2000 else 0
     return time.gmtime(clock_ms//1000 - epoch_adjust + 7*3600)
 
+soil_last_raw = None
+def read_soil_percent():
+    global soil_last_raw
+    if SOIL_RAW_DRY is None or SOIL_RAW_WET is None or SOIL_RAW_DRY == SOIL_RAW_WET:
+        try: soil_last_raw = soil_A0.read_analog()
+        except Exception: soil_last_raw = None
+        pct = soil_A0.read_analog_percent()
+    else:
+        soil_last_raw = soil_A0.read_analog()
+        pct = round(clamp((soil_last_raw - SOIL_RAW_DRY) * 100 / (SOIL_RAW_WET - SOIL_RAW_DRY), 0, 100))
+    if SOIL_PRINT_RAW: print('DAT A0: tho=%s -> %s%%' % (soil_last_raw, pct))
+    return pct
+
+soil_auto_runs = 0
+soil_auto_start = None
+soil_auto_blocked = False
+def soil_auto_reset():
+    global soil_auto_runs, soil_auto_start, soil_auto_blocked
+    soil_auto_runs, soil_auto_start, soil_auto_blocked = 0, None, False
+
+def soil_auto_water(soil):
+    # Returns after starting at most one moisture watering; blocks if soil never rises.
+    global soil_auto_runs, soil_auto_start, soil_auto_blocked, error_text
+    if soil_auto_start is None or soil >= soil_auto_start + SOIL_MIN_RISE:
+        soil_auto_runs = 0
+        soil_auto_start = soil
+        soil_auto_blocked = False
+    if soil_auto_runs >= SOIL_MAX_DRY_RUNS:
+        if not soil_auto_blocked:
+            soil_auto_blocked = True
+            error_text = 'Soil A0 khong tang sau %d lan tuoi: ngung bom tu dong, kiem tra cam bien' % SOIL_MAX_DRY_RUNS
+            print(error_text)
+        return
+    if start_pump(thresholds['pumpDuration'], 'moisture'): soil_auto_runs += 1
+
 
 def apply_automatic():
     global last_slots, error_text
@@ -492,8 +541,10 @@ def apply_automatic():
         soil = sensors['soilOne'] if fresh else None
         if soil is None or soil >= thresholds['soilDry']+12:
             if pump_source == 'moisture': stop_pump()
+        if soil is not None and soil > thresholds['soilDry']:
+            soil_auto_reset()
         if (day_ok or (local is None and len(irrigation['days']) == 7)) and soil is not None and soil <= thresholds['soilDry']:
-            start_pump(thresholds['pumpDuration'], 'moisture')
+            soil_auto_water(soil)
         return
     if not day_ok or local is None or outputs['pump'] is not False: return
     hhmm = '%02d:%02d' % (local[3], local[4])
@@ -607,7 +658,7 @@ async def task_sensors():
     global last_sample
     while not shutdown:
         result = {k:None for k,_ in SENSOR_TOPICS}
-        try: result['soilOne'] = number(soil_A0.read_analog_percent(),0,100)
+        try: result['soilOne'] = number(read_soil_percent(),0,100)
         except Exception as exc: print('A0',exc)
         try:
             result['temperature'] = number(await dht20.atemperature(),-20,80)
