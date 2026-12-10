@@ -8,7 +8,10 @@ export const defaultModel=()=>({url:DEFAULT_MODEL,labels:[],alerts:[],revision:0
 export const validConfig=c=>c&&modelURL(c.url)===c.url&&Number.isSafeInteger(c.version)&&c.version>=0&&Number.isSafeInteger(c.revision)&&c.revision>=0&&c.version>=c.revision&&Array.isArray(c.labels)&&Array.isArray(c.alerts)&&validNames(c)&&(c.revision===0?c.labels.length===0&&c.alerts.length===0:validLabels(c.labels)&&typeof c.metadataTag==='string'&&/^[a-f0-9]{64}$/.test(c.metadataTag)&&new Set(c.alerts).size===c.alerts.length&&c.alerts.every(s=>c.labels.includes(s)));
 export async function readMetadata(url,fetcher=fetch){
   const base=modelURL(url);if(!base)throw Error('Chỉ hỗ trợ link Teachable Machine Image Model HTTPS đã xuất bản.');
-  const res=await fetcher(base+'metadata.json?gs='+crypto.randomUUID(),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json'}});
+  // Teachable Machine redirects model files to Google Cloud Storage; read the fixed storage host directly.
+  const id=base.split('/models/')[1].replace(/\/$/,''),opts=()=>({cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Accept:'application/json'}});
+  let res;try{res=await fetcher(`https://storage.googleapis.com/tm-model/${id}/metadata.json?gs=${crypto.randomUUID()}`,opts());if(!res.ok)throw Error('storage '+res.status);}
+  catch{res=await fetcher(base+'metadata.json?gs='+crypto.randomUUID(),{...opts(),redirect:'follow'});const host=res.url?new URL(res.url).hostname:'teachablemachine.withgoogle.com';if(!['teachablemachine.withgoogle.com','storage.googleapis.com'].includes(host))throw Error('Link mô hình chuyển hướng tới máy chủ lạ.');}
   if(!res.ok||!res.body||Number(res.headers.get('Content-Length')||0)>65536)throw Error('Không tải được metadata mô hình.');
   const reader=res.body.getReader(),chunks=[];let n=0;try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>65536){await reader.cancel();throw Error('Metadata quá lớn.');}chunks.push(value);}}finally{reader.releaseLock();}
   const bytes=new Uint8Array(n);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length;}
