@@ -120,7 +120,7 @@ Firmware tạm hoãn gửi History trong lúc R1 hoặc R3 đang chạy để tr
 
 ## 4. Cửa D12 và quạt
 
-- Servo D12: 0° đóng, 70° mở (chỉnh DOOR_OPEN_ANGLE).
+- Servo D12: 0° đóng, 110° mở (chỉnh DOOR_OPEN_ANGLE).
 - Vào Điều khiển → Cửa nhà kính, bật **Đồng bộ cửa với quạt** để cửa mở khi quạt bật và đóng khi quạt tắt.
 - Khi quạt chạy theo nhiệt độ, cửa theo trạng thái quạt. Nếu YOLO UNO ở chế độ thủ công, cửa chỉ theo quạt khi người dùng bật/tắt quạt thủ công.
 - Nút Mở cửa/Đóng cửa là lệnh thủ công; lệnh thủ công tự tắt đồng bộ cửa với quạt.

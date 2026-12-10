@@ -24,7 +24,7 @@ CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 # ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
-DOOR_OPEN_ANGLE = 70           # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
+DOOR_OPEN_ANGLE = 110          # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
 DOOR_CLOSED_ANGLE = 0          # goc khi DONG
 # Neu sau nay doi sang servo 360 do (quay lien tuc): dat True va chinh cac so DOOR_*_MS ben duoi.
 DOOR_SERVO_360 = False
