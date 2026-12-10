@@ -24,15 +24,10 @@ CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 # ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
-DOOR_OPEN_ANGLE = 110          # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
+DOOR_OPEN_ANGLE = 90           # goc khi MO (nut "Mo cua" tren web). Chinh 0..180 theo mo hinh
 DOOR_CLOSED_ANGLE = 0          # goc khi DONG
-# Neu sau nay doi sang servo 360 do (quay lien tuc): dat True va chinh cac so DOOR_*_MS ben duoi.
-DOOR_SERVO_360 = False
-DOOR_OPEN_MS = 1500            # thoi gian quay de MO het (ms). Mo chua du -> tang
-DOOR_CLOSE_MS = 1500           # thoi gian quay de DONG het (ms)
-DOOR_SPEED = 40                # toc do: 10 = cham ... 90 = nhanh nhat
-DOOR_OPEN_DIR = 1              # bam Mo ma mai lai dong -> doi thanh -1
-DOOR_STOP_ANGLE = 90           # servo van nhich khi dung -> chinh 85..95
+DOOR_SPEED = 1                 # TOC DO: so do quay moi buoc. 1 = cham nhat, 5 = nhanh hon
+DOOR_STEP_MS = 30              # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
 
 from pins import *
 from relay_4chs import *
@@ -219,41 +214,37 @@ def load_settings():
             print('LOAD', file, exc)
 
 
-# Servo 360: vi tri uoc luong theo thoi gian quay (0.0 dong het, 1.0 mo het).
-# Khong co cam bien vi tri, nen KHI CAP DIEN cua/mai phai dang DONG.
-door_pos = 0.0
-door_dir = 0
-door_tick_at = None
+# Quay CHAM: moi DOOR_STEP_MS ms nhich DOOR_SPEED do toi goc dich.
+door_angle = None              # goc hien tai (None = chua biet, luc moi cap dien)
+door_target = None             # goc can toi
+door_step_at = 0
 
 
-def door_stop():
-    global door_dir
-    door_dir = 0
-    if servo_D12 is not None: servo_D12.servo_write(DOOR_STOP_ANGLE)
+def door_moving():
+    return door_target is not None and door_angle != door_target
 
 
 def door_tick():
-    # Goi moi 20 ms: cap nhat vi tri, du thoi gian thi dung.
-    global door_pos, door_tick_at
-    if door_dir == 0: return
+    global door_angle, door_step_at
+    if servo_D12 is None or not door_moving(): return
     now = time.ticks_ms()
-    dt = time.ticks_diff(now, door_tick_at)
-    door_tick_at = now
-    door_pos += door_dir * dt / max(DOOR_OPEN_MS if door_dir > 0 else DOOR_CLOSE_MS, 1)
-    if (door_dir > 0 and door_pos >= 1.0) or (door_dir < 0 and door_pos <= 0.0):
-        door_pos = 1.0 if door_dir > 0 else 0.0
-        door_stop()
-        print('SERVO D12: da', 'MO' if door_pos else 'DONG', 'xong')
+    if time.ticks_diff(now, door_step_at) < DOOR_STEP_MS: return
+    door_step_at = now
+    step = max(1, int(DOOR_SPEED))
+    if door_angle < door_target: door_angle = min(door_target, door_angle + step)
+    else: door_angle = max(door_target, door_angle - step)
+    servo_D12.servo_write(door_angle)
+    if door_angle == door_target: print('SERVO D12: da toi', door_angle, 'do')
 
 
 def door_close_blocking():
+    # Dung khi tat chuong trinh: dong cham roi moi thoat.
     try:
         set_door(False, True)
         t0 = time.ticks_ms()
-        while door_dir != 0 and time.ticks_diff(time.ticks_ms(), t0) < DOOR_CLOSE_MS + 1000:
+        while door_moving() and time.ticks_diff(time.ticks_ms(), t0) < 15000:
             door_tick()
-            time.sleep_ms(20)
-        door_stop()
+            time.sleep_ms(5)
     except Exception as exc:
         print('SERVO D12:', exc)
 
@@ -261,33 +252,27 @@ def door_close_blocking():
 async def task_door():
     while not shutdown:
         try: door_tick()
-        except Exception as exc: print('SERVO D12:', exc); door_stop()
-        await asleep_ms(20)
+        except Exception as exc: print('SERVO D12:', exc)
+        await asleep_ms(5)
 
 
 def set_door(opened, force=False):
-    global door_open, door_error, error_text, door_dir, door_tick_at
+    global door_open, door_error, error_text, door_angle, door_target
     opened=bool(opened)
     if servo_D12 is None:
         if not door_error: print('SERVO D12 unavailable')
         door_error=True
         error_text='Servo D12 error'
         return False
-    if DOOR_SERVO_360:
-        want = 1 if opened else -1
-        # Da o dung vi tri hoac dang quay dung chieu: khong quay them (tranh ep servo vao chan).
-        if (door_pos == (1.0 if opened else 0.0) and door_dir == 0) or door_dir == want:
-            door_open = opened
-            return True
-    elif not force and door_open==opened and not door_error: return True
+    if not force and door_open==opened and not door_error: return True
     try:
-        if DOOR_SERVO_360:
-            servo_D12.servo_write(clamp(DOOR_STOP_ANGLE + want * DOOR_OPEN_DIR * clamp(DOOR_SPEED, 5, 90), 0, 180))
-            door_dir = want
-            door_tick_at = time.ticks_ms()
-            print('SERVO D12:', 'MO' if opened else 'DONG')
-        else:
-            servo_D12.servo_write(clamp(DOOR_OPEN_ANGLE if opened else DOOR_CLOSED_ANGLE, 0, 180))
+        target = clamp(int(DOOR_OPEN_ANGLE if opened else DOOR_CLOSED_ANGLE), 0, 180)
+        if door_angle is None:
+            # Moi cap dien: chua biet servo dang o dau -> dua thang ve goc dich.
+            servo_D12.servo_write(target)
+            door_angle = target
+        door_target = target
+        print('SERVO D12:', 'MO' if opened else 'DONG', '->', target, 'do (quay cham)')
         door_open=opened
         door_error=False
         return True
@@ -295,8 +280,6 @@ def set_door(opened, force=False):
         door_error=True
         error_text='Servo D12 error'
         print('SERVO D12:',exc)
-        try: door_stop()
-        except Exception: pass
         return False
 
 
@@ -702,7 +685,7 @@ def snapshot():
             'manual_mode':manual_mode,'clock_ready':clock_ms is not None,
             'outputs':outputs,'thresholds':thresholds,
             'sensors':sensors if fresh else {k:None for k,_ in SENSOR_TOPICS},
-            'door_open':door_open,'door_moving':door_dir != 0,'door_sync_fan':door_sync_fan,'door_error':door_error,
+            'door_open':door_open,'door_moving':door_moving(),'door_sync_fan':door_sync_fan,'door_error':door_error,
             'wifi_online':wifi_connected(),'mqtt_online':mqtt_online,'history_server_ok':history_server_state is True,
             'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'camera':camera_snapshot()}
 
@@ -883,8 +866,7 @@ def deinit():
     stop_rice_pump(True)
     set_output('light',False,True)
     set_output('fan',False,True)
-    if DOOR_SERVO_360: door_close_blocking()
-    else: set_door(False,True)
+    door_close_blocking()
     try: client.close()
     except Exception: pass
 
@@ -898,8 +880,7 @@ async def main():
     set_output('light',False,True)
     set_output('fan',False,True)
     load_settings()
-    if DOOR_SERVO_360 and servo_D12 is not None: door_stop()   # coi nhu dang DONG luc cap dien
-    else: set_door(False,True)
+    set_door(False,True)
     # An unconfigured unit cannot start automatic loads even with saved data.
     if WIFI_SSID.startswith('NHAP_') or MQTT_USERNAME.startswith('NHAP_'):
         global manual_mode
@@ -907,7 +888,7 @@ async def main():
     try: neopix.show(0,hex_to_rgb('#ff0000'))
     except Exception: pass
     create_task(task_safety())
-    if DOOR_SERVO_360 and servo_D12 is not None: create_task(task_door())
+    if servo_D12 is not None: create_task(task_door())
     if CAMERA_MODE != 'off': create_task(task_camera())
     create_task(task_sensors())
     create_task(task_lcd())

@@ -1,5 +1,5 @@
 # GreenSync GS1 - YOLO UNO / OhStem MicroPython
-# + MAI NHA KINH TU DONG (servo 360 do) + CAM BIEN MUA (ban 10/12/2026, CAN KIEM TRA TREN MACH THAT)
+# + MAI NHA KINH TU DONG (servo 180 do, quay cham) + CAM BIEN MUA (ban 10/12/2026, CAN KIEM TRA TREN MACH THAT)
 # EXACT ORIGINAL HARDWARE: soil A0; I2C DHT20, LCD1602, VEML6040, ACD1100, relay_4chs.
 # Relay 2 LIGHT, 4 FAN, 3 WATER PUMP, 1 MEDICINE PUMP (manual).
 # Fill settings locally. Use a NEW unique MQTT username, not the previous project.
@@ -20,22 +20,16 @@ CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 
 # ---------------- MAI NHA KINH (servo) + CAM BIEN MUA ----------------
-# Servo 360 mo/dong mai: tin hieu D12, nguon 5V RIENG (khong lay tu mach), noi chung GND.
+# Servo MG996R mo/dong mai: tin hieu D12, nguon 5-6V RIENG (khong lay tu mach), noi chung GND.
 # Cam bien mua (tam cam bien giot mua, ngo ra analog AO) noi A3, dat BEN NGOAI mai.
 # A3 khong trung camera (A1/A2) hay cam bien dat (A0): dung chung voi camera duoc.
 ROOF_ENABLED = True
 ROOF_SERVO_PIN_NAME = 'D12_PIN'   # doi neu servo cam chan khac
 RAIN_PIN_NAME = 'A3_PIN'
-ROOF_OPEN_ANGLE = 110            # SERVO 180 DO: goc khi mai MO (chinh theo mo hinh)
+ROOF_OPEN_ANGLE = 90             # goc khi mai MO (chinh theo mo hinh)
 ROOF_CLOSED_ANGLE = 0            # goc khi mai DONG
-ROOF_SERVO_360 = False           # True neu dung servo 360 do (quay lien tuc) -> chinh cac so ben duoi
-# Chi dung cho servo 360: quay theo chieu + toc do trong mot khoang thoi gian roi DUNG.
-ROOF_OPEN_MS = 1500              # thoi gian quay de mai MO het (ms). Tang neu mo chua du.
-ROOF_CLOSE_MS = 1500             # thoi gian quay de mai DONG het (ms). Thuong hoi khac luc mo.
-ROOF_SPEED_US = 300              # toc do: 100 = cham, 500 = nhanh nhat. Cham thi de canh hon.
-ROOF_OPEN_DIR = 1                # mai quay NGUOC chieu (mo thanh dong)? doi thanh -1
-ROOF_STOP_US = 1500              # xung DUNG (1500 us = "goc 90"). Servo con nhich khi dung -> chinh 1480..1520
-ROOF_STOP_CUT_SIGNAL = True      # sau khi dung, tat han xung -> servo khong bi nhich/rung
+ROOF_SPEED = 1                   # TOC DO: so do quay moi buoc. 1 = cham nhat, 5 = nhanh hon
+ROOF_STEP_MS = 30                # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
 ROOF_HOT_OPEN = 35               # >= 35 do C: mo mai thoat nhiet
 ROOF_HOT_CLOSE = 32              # < 32 do C: dong lai (vung tre 3 do)
 RAIN_INVERT = True               # tam mua thuong cho gia tri CAO khi KHO -> dao lai
@@ -143,107 +137,76 @@ roof_reason = 'chua khoi dong'
 roof_auto = True            # web 'Dong bo cua' (V22): 1 = mai tu dong theo mua/nhiet, 0 = bam tay
 
 
-# Vi tri mai uoc luong theo thoi gian quay: 0.0 = dong het, 1.0 = mo het.
-# Servo 360 khong biet minh dang o dau, nen KHI CAP DIEN mai phai dang DONG.
-roof_pos = 0.0
-roof_dir = 0                # +1 dang mo, -1 dang dong, 0 dung yen
-roof_tick_at = None
+roof_angle = None           # goc hien tai (None = chua biet, luc moi cap dien)
+roof_goal = None            # goc can toi
+roof_step_at = 0
 
 
 def servo_pulse(us):
-    # Xung trong chu ky 20 ms. us = 0 -> tat xung.
+    # Xung trong chu ky 20 ms.
     try:
         roof_pwm.duty_u16(int(us * 65535 / 20000))
     except AttributeError:
         roof_pwm.duty(int(us * 1023 / 20000))
 
 
-def roof_stop():
-    global roof_dir
-    roof_dir = 0
-    if roof_pwm is None or not ROOF_SERVO_360: return
-    servo_pulse(ROOF_STOP_US)
-    if ROOF_STOP_CUT_SIGNAL:
-        time.sleep_ms(30)
-        servo_pulse(0)
+def servo_angle(angle):
+    servo_pulse(500 + clamp(angle, 0, 180) * 2000 / 180)
 
 
-def roof_run(direction):
-    # direction: +1 mo, -1 dong
-    global roof_dir, roof_tick_at
-    roof_dir = direction
-    roof_tick_at = time.ticks_ms()
-    servo_pulse(ROOF_STOP_US + direction * ROOF_OPEN_DIR * clamp(ROOF_SPEED_US, 50, 1000))
+def roof_moving():
+    return roof_goal is not None and roof_angle != roof_goal
 
 
 def roof_tick():
-    # Goi lien tuc (moi 20 ms): cap nhat vi tri, du thoi gian thi dung.
-    global roof_pos, roof_tick_at
-    if roof_dir == 0 or roof_pwm is None: return
+    # Quay CHAM: moi ROOF_STEP_MS ms nhich ROOF_SPEED do toi goc dich.
+    global roof_angle, roof_step_at
+    if roof_pwm is None or not roof_moving(): return
     now = time.ticks_ms()
-    dt = time.ticks_diff(now, roof_tick_at)
-    roof_tick_at = now
-    run_ms = ROOF_OPEN_MS if roof_dir > 0 else ROOF_CLOSE_MS
-    roof_pos += roof_dir * dt / max(run_ms, 1)
-    if (roof_dir > 0 and roof_pos >= 1.0) or (roof_dir < 0 and roof_pos <= 0.0):
-        roof_pos = 1.0 if roof_dir > 0 else 0.0
-        roof_stop()
-        print('ROOF da', 'MO' if roof_pos else 'DONG', 'xong')
+    if time.ticks_diff(now, roof_step_at) < ROOF_STEP_MS: return
+    roof_step_at = now
+    step = max(1, int(ROOF_SPEED))
+    if roof_angle < roof_goal: roof_angle = min(roof_goal, roof_angle + step)
+    else: roof_angle = max(roof_goal, roof_angle - step)
+    servo_angle(roof_angle)
+    if roof_angle == roof_goal: print('ROOF da toi', roof_angle, 'do')
 
 
 def set_roof(open_, reason, force=False):
-    global roof_moved_at, roof_reason, error_text, roof_pos
+    global roof_moved_at, roof_reason, error_text, roof_angle, roof_goal
     if roof_pwm is None:
         outputs['roof'] = None
         return False
     open_ = bool(open_)
     roof_reason = reason
-    if not ROOF_SERVO_360:
-        # Servo 180 do: quay thang toi goc mo/dong.
-        if not force and outputs['roof'] == open_: return True
-        try:
-            servo_pulse(500 + clamp(ROOF_OPEN_ANGLE if open_ else ROOF_CLOSED_ANGLE, 0, 180) * 2000 / 180)
-            outputs['roof'] = open_
-            roof_pos = 1.0 if open_ else 0.0
-            roof_moved_at = time.ticks_ms()
-            print('ROOF', 'MO' if open_ else 'DONG', '-', reason)
-            return True
-        except Exception as exc:
-            outputs['roof'] = None
-            error_text = 'Roof servo error'
-            print(error_text, exc)
-            return False
-    goal = 1.0 if open_ else 0.0
-    want_dir = 1 if open_ else -1
-    # Da o dung vi tri (hoac dang chay dung chieu): khong quay them, tranh servo ep vao chan.
-    if (roof_pos == goal and roof_dir == 0) or roof_dir == want_dir:
-        outputs['roof'] = open_
-        return True
+    if not force and outputs['roof'] == open_: return True
     try:
-        roof_run(want_dir)   # doi chieu giua chung cung duoc: chi chay phan con lai
+        target = clamp(int(ROOF_OPEN_ANGLE if open_ else ROOF_CLOSED_ANGLE), 0, 180)
+        if roof_angle is None:
+            # Moi cap dien: chua biet servo o dau -> dua thang ve goc dich.
+            servo_angle(target)
+            roof_angle = target
+        roof_goal = target
         outputs['roof'] = open_
         roof_moved_at = time.ticks_ms()
-        print('ROOF', 'MO' if open_ else 'DONG', '-', reason)
+        print('ROOF', 'MO' if open_ else 'DONG', '->', target, 'do (quay cham) -', reason)
         return True
     except Exception as exc:
         outputs['roof'] = None
         error_text = 'Roof servo error'
         print(error_text, exc)
-        try: roof_stop()
-        except Exception: pass
         return False
 
 
 def roof_close_blocking():
-    # Dung khi tat chuong trinh: dong mai roi moi thoat.
+    # Dung khi tat chuong trinh: dong cham roi moi thoat.
     if roof_pwm is None: return
     try:
         set_roof(False, 'tat chuong trinh', True)
         t0 = time.ticks_ms()
-        while roof_dir != 0 and time.ticks_diff(time.ticks_ms(), t0) < ROOF_CLOSE_MS + 1000:
+        while roof_moving() and time.ticks_diff(time.ticks_ms(), t0) < 15000:
             roof_tick()
-            time.sleep_ms(20)
-        roof_stop()
+            time.sleep_ms(5)
     except Exception as exc:
         print('ROOF', exc)
 
@@ -251,8 +214,8 @@ def roof_close_blocking():
 async def task_roof():
     while not shutdown:
         try: roof_tick()
-        except Exception as exc: print('ROOF', exc); roof_stop()
-        await asleep_ms(20)
+        except Exception as exc: print('ROOF', exc)
+        await asleep_ms(5)
 
 
 def rain_classify(wet, current):
@@ -685,7 +648,7 @@ async def task_lcd():
             elif page == 3: a,b='DO SANG:',fmt(sensors['lightLux'],' lux')+' '+fmt(sensors['light'],'%')
             elif page == 4: a,b='NONG DO CO2:',fmt(sensors['co2Ppm'],' ppm')
             else:
-                a = 'MAI: ' + (('DANG MO' if roof_dir > 0 else 'DANG DONG') if roof_dir else 'MO' if outputs['roof'] is True else 'DONG' if outputs['roof'] is False else '--')
+                a = 'MAI: ' + (('DANG MO' if outputs['roof'] else 'DANG DONG') if roof_moving() else 'MO' if outputs['roof'] is True else 'DONG' if outputs['roof'] is False else '--')
                 b = 'MUA: ' + {'kho':'KHO','mua':'CO MUA','mua_lon':'MUA LON'}[rain_state]
             lcd1602.clear()
             lcd1602.show(a[:16],0,0)
@@ -775,8 +738,8 @@ def snapshot():
             'outputs':outputs,'thresholds':thresholds,
             'sensors':sensors if fresh else {k:None for k,_ in SENSOR_TOPICS},
             'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'camera':camera_snapshot(),
-            'door_open':outputs['roof'],'door_sync_fan':roof_auto,'door_moving':roof_dir != 0,'door_error':roof_pwm is None,
-            'roof':{'open':outputs['roof'],'auto':roof_auto,'moving':roof_dir != 0,'pos':round(roof_pos*100),'rain_state':rain_state,'reason':roof_reason}}
+            'door_open':outputs['roof'],'door_sync_fan':roof_auto,'door_moving':roof_moving(),'door_error':roof_pwm is None,
+            'roof':{'open':outputs['roof'],'auto':roof_auto,'moving':roof_moving(),'angle':roof_angle,'rain_state':rain_state,'reason':roof_reason}}
 
 
 async def task_network():
@@ -852,18 +815,12 @@ yolo_uno.deinit = deinit
 
 async def main():
     global roof_reason
-    print('GreenSync GS1: R2 light R4 fan R3 water pump R1 medicine pump + roof servo 360')
+    print('GreenSync GS1: R2 light R4 fan R3 water pump R1 medicine pump + roof servo')
     stop_pump(True)
     stop_rice_pump(True)
     set_output('light',False,True)
     set_output('fan',False,True)
-    if ROOF_SERVO_360:
-        # Servo 360: coi nhu mai dang DONG luc cap dien (khong quay, tranh ep vao chan).
-        if roof_pwm is not None: roof_stop()
-        outputs['roof'] = False if roof_pwm is not None else None
-        roof_reason = 'khoi dong: mai dong'
-    else:
-        set_roof(False, 'khoi dong: dong mai', True)
+    set_roof(False, 'khoi dong: dong mai', True)
     load_settings()
     # An unconfigured unit cannot start automatic loads even with saved data.
     if WIFI_SSID.startswith('NHAP_') or MQTT_USERNAME.startswith('NHAP_'):
