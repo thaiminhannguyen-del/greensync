@@ -1,4 +1,4 @@
-param([string]$hostName = 'THAY-TEN-SITE.netlify.app')
+param([string]$hostName = 'greensync-thpthothiky.netlify.app')
 $ErrorActionPreference = 'Stop'
 $tcp = [System.Net.Sockets.TcpClient]::new()
 $ssl = $null
