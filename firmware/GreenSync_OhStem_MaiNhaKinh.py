@@ -26,7 +26,7 @@ CAMERA_HOLD_MS = 2000
 ROOF_ENABLED = True
 ROOF_SERVO_PIN_NAME = 'D12_PIN'   # doi neu servo cam chan khac
 RAIN_PIN_NAME = 'A3_PIN'
-ROOF_OPEN_ANGLE = 70             # SERVO 180 DO: goc khi mai MO (chinh theo mo hinh)
+ROOF_OPEN_ANGLE = 110            # SERVO 180 DO: goc khi mai MO (chinh theo mo hinh)
 ROOF_CLOSED_ANGLE = 0            # goc khi mai DONG
 ROOF_SERVO_360 = False           # True neu dung servo 360 do (quay lien tuc) -> chinh cac so ben duoi
 # Chi dung cho servo 360: quay theo chieu + toc do trong mot khoang thoi gian roi DUNG.
