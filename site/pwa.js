@@ -20,7 +20,15 @@
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', async () => {
       if (!window.isSecureContext) return;
-      try { await navigator.serviceWorker.register('/service-worker.js', {scope:'/'}); }
+      // A new service worker takes over after a deploy: reload once so the newest scripts run.
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
+      try { const reg = await navigator.serviceWorker.register('/service-worker.js', {scope:'/'}); reg.update(); }
       catch (error) { console.warn('GreenSync service worker:', error); }
     });
   }

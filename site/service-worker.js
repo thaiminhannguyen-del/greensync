@@ -1,5 +1,5 @@
 /* GreenSync V2.1 PWA shell + Push inbox. No MQTT/camera requests cached. */
-const CACHE_NAME = 'greensync-static-gs1-history-20261211-v14-pwa';
+const CACHE_NAME = 'greensync-static-gs1-history-20261211-v15-netfirst';
 const PUSH_LOG_CACHE = 'agrinova-push-log-v1';
 const APP_SHELL = [
   './history.css', './history.js',
@@ -49,13 +49,15 @@ self.addEventListener('fetch', (event) => {
   }
   // Do not cache requests outside the static app shell.
   if (!STATIC_PATHS.has(url.pathname)) return;
-  event.respondWith(caches.match(request, {ignoreSearch:true})
-    .then((cached) => cached || fetch(request).then((response) => {
+  // Network first, so a new deploy shows up on the next load; the cache is only the offline fallback.
+  event.respondWith(fetch(request, {cache:'no-cache'})
+    .then((response) => {
       if (response.ok && response.type === 'basic') {
         event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone())));
       }
       return response;
-    })));
+    })
+    .catch(() => caches.match(request, {ignoreSearch:true})));
 });
 
 function parsePush(data) {
