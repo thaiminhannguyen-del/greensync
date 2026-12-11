@@ -1525,6 +1525,8 @@ button:focus-visible,
 .pwa-install-header__icon { width: 76px; height: 76px; flex: 0 0 76px; border-radius: 16px; object-fit: cover; box-shadow: 0 4px 12px #135d3020; }
 .pwa-install-header h3 { font-size: 16px; margin: 0 0 5px; }
 .pwa-install-header p { font-size: 13px; line-height: 1.55; color: var(--muted); margin: 0; }
+.gs-install-button { margin-top: 10px; }
+.gs-install-button[hidden] { display: none !important; }
 .pwa-install-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .pwa-install-actions p { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; flex: 1; min-width: 185px; }
 .pwa-install-actions #installPwaButton[hidden] { display: none !important; }

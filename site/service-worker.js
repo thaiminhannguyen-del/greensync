@@ -1,5 +1,5 @@
 /* GreenSync V2.1 PWA shell + Push inbox. No MQTT/camera requests cached. */
-const CACHE_NAME = 'greensync-static-gs1-history-20261210-v13-camera-ai';
+const CACHE_NAME = 'greensync-static-gs1-history-20261211-v14-pwa';
 const PUSH_LOG_CACHE = 'agrinova-push-log-v1';
 const APP_SHELL = [
   './history.css', './history.js',
@@ -7,7 +7,7 @@ const APP_SHELL = [
   './farm-config.js', './greensync-http.js', './greensync-status.js', './pwa.js', './push-config.js', './manifest.webmanifest',
   './favicon.ico', './logo.png', './icons/favicon-alert.png',
   './icons/icon-192.png', './icons/icon-512.png',
-  './icons/icon-maskable-512.png', './icons/apple-touch-icon-180.png'
+  './icons/icon-maskable-192.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon-180.png'
 ];
 const STATIC_PATHS = new Set(APP_SHELL.map((path) => new URL(path, self.location.href).pathname));
 const HOME_URL = new URL('./index.html', self.location.href).href;
