@@ -41,12 +41,12 @@ CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 # ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
-# Cach quay: danh sach (goc toi, toc do). Toc do 1 = cham nhat (1 do moi buoc), 100 = nhanh nhat (nhay thang).
-# DONG: 90 -> 15 cham (1), 15 -> 5 cham (1), 5 -> 0 nhanh (100).
-DOOR_CLOSE_STEPS = [(15, 1), (5, 1), (0, 100)]
-# MO: 0 -> 90 nhanh (100). Muon mo cham thi doi 100 thanh 1.
-DOOR_OPEN_STEPS = [(90, 100)]
-DOOR_STEP_MS = 30              # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
+# Dung thu vien servo cua OhStem: servo1.run_angle(angle=..., speed=...), giong code mau cua nhom.
+# Moi chang: (goc toi, toc do 1..100, nghi sau chang ms). Toc do 1 = cham nhat, 100 = nhanh nhat.
+# DONG: 90 -> 15 (toc do 1), nghi 200 ms -> 5 (toc do 1), nghi 350 ms -> 0 (toc do 100).
+DOOR_CLOSE_STEPS = [(15, 1, 200), (5, 1, 350), (0, 100, 0)]
+# MO: -> 90 voi toc do 90.
+DOOR_OPEN_STEPS = [(90, 90, 0)]
 DOOR_OPEN_ANGLE = DOOR_OPEN_STEPS[-1][0]      # goc cuoi khi MO (lay tu danh sach tren)
 DOOR_CLOSED_ANGLE = DOOR_CLOSE_STEPS[-1][0]   # goc cuoi khi DONG
 
@@ -54,6 +54,7 @@ from pins import *
 from relay_4chs import *
 from mqtt_as import MQTTClient, config
 from yolo_uno import *
+from servo import *
 from dht20 import *
 from lcd1602 import *
 from veml6040_sensor import *
@@ -140,7 +141,7 @@ soil_A0 = optional_device('A0', lambda: Pins(A0_PIN))
 i2c_bus = optional_device('I2C', lambda: machine.SoftI2C(scl=SCL_PIN, sda=SDA_PIN))
 dht20 = optional_device('DHT20', DHT20)
 lcd1602 = optional_device('LCD1602', LCD1602)
-servo_D12 = optional_device('D12 servo', lambda: Pins(D12_PIN))
+servo_D12 = optional_device('D12 servo', lambda: Servo(D12_PIN, 180))
 co2_sensor = optional_device('ACD1100', lambda: ACD1100(i2c_bus=i2c_bus)) if i2c_bus is not None else None
 
 
@@ -235,62 +236,57 @@ def load_settings():
             print('LOAD', file, exc)
 
 
-# Quay theo tung chang: moi DOOR_STEP_MS ms nhich toi diem ke tiep voi toc do cua chang do.
-door_angle = None              # goc hien tai (None = chua biet, luc moi cap dien)
-door_plan = []                 # cac chang con lai: [(goc, toc do), ...]
-door_step_at = 0
+# Cua chay trong task_door: lan luot await servo_D12.run_angle(...) theo DOOR_*_STEPS.
+door_want = None               # True = can mo, False = can dong, None = khong co lenh moi
+door_busy = False
 
 
 def door_moving():
-    return len(door_plan) > 0
+    return door_busy or door_want is not None
 
 
-def make_plan(current, steps, closing):
-    # Chi giu cac chang nam phia truoc theo chieu quay (dao chieu giua chung van dung).
-    plan = []
-    for a, spd in steps:
-        a = clamp(int(a), 0, 180)
-        if (closing and a < current) or (not closing and a > current):
-            plan.append((a, clamp(int(spd), 1, 100)))
-    return plan
-
-
-def door_tick():
-    global door_angle, door_step_at
-    if servo_D12 is None or not door_plan: return
-    now = time.ticks_ms()
-    if time.ticks_diff(now, door_step_at) < DOOR_STEP_MS: return
-    door_step_at = now
-    goal, spd = door_plan[0]
-    if spd >= 100 or abs(goal - door_angle) <= spd: door_angle = goal
-    else: door_angle += spd if goal > door_angle else -spd
-    servo_D12.servo_write(door_angle)
-    if door_angle == goal:
-        door_plan.pop(0)
-        if not door_plan: print('SERVO D12: da toi', door_angle, 'do')
+async def run_door(opened):
+    global door_busy
+    door_busy = True
+    steps = DOOR_OPEN_STEPS if opened else DOOR_CLOSE_STEPS
+    print('SERVO D12:', 'MO' if opened else 'DONG', steps)
+    try:
+        for step in steps:
+            if door_want is not None and door_want != opened: break   # co lenh nguoc chieu -> doi huong
+            angle, spd, pause = step
+            await servo_D12.run_angle(angle=clamp(int(angle),0,180), speed=clamp(int(spd),1,100))
+            if pause: await asleep_ms(int(pause))
+        else:
+            print('SERVO D12: da toi', steps[-1][0], 'do')
+    finally:
+        door_busy = False
 
 
 def door_close_blocking():
-    # Dung khi tat chuong trinh: dong cham roi moi thoat.
+    # Khi tat chuong trinh: dua cua ve goc dong ngay (khong cho cham).
     try:
-        set_door(False, True)
-        t0 = time.ticks_ms()
-        while door_moving() and time.ticks_diff(time.ticks_ms(), t0) < 15000:
-            door_tick()
-            time.sleep_ms(5)
+        write = getattr(servo_D12, 'write_angle', None) or getattr(servo_D12, 'angle', None)
+        if write: write(DOOR_CLOSED_ANGLE)
     except Exception as exc:
         print('SERVO D12:', exc)
 
 
 async def task_door():
+    global door_want, door_error, error_text
     while not shutdown:
-        try: door_tick()
-        except Exception as exc: print('SERVO D12:', exc)
-        await asleep_ms(5)
+        want = door_want
+        if want is not None:
+            door_want = None
+            try: await run_door(want)
+            except Exception as exc:
+                door_error = True
+                error_text = 'Servo D12 error'
+                print('SERVO D12:', exc)
+        await asleep_ms(20)
 
 
 def set_door(opened, force=False):
-    global door_open, door_error, error_text, door_angle, door_plan
+    global door_open, door_error, error_text, door_want
     opened=bool(opened)
     if servo_D12 is None:
         if not door_error: print('SERVO D12 unavailable')
@@ -298,22 +294,10 @@ def set_door(opened, force=False):
         error_text='Servo D12 error'
         return False
     if not force and door_open==opened and not door_error: return True
-    try:
-        target = clamp(int(DOOR_OPEN_ANGLE if opened else DOOR_CLOSED_ANGLE), 0, 180)
-        if door_angle is None:
-            # Moi cap dien: chua biet servo dang o dau -> dua thang ve goc dich.
-            servo_D12.servo_write(target)
-            door_angle = target
-        door_plan = make_plan(door_angle, DOOR_OPEN_STEPS if opened else DOOR_CLOSE_STEPS, not opened)
-        print('SERVO D12:', 'MO' if opened else 'DONG', '->', door_plan)
-        door_open=opened
-        door_error=False
-        return True
-    except Exception as exc:
-        door_error=True
-        error_text='Servo D12 error'
-        print('SERVO D12:',exc)
-        return False
+    door_want=opened
+    door_open=opened
+    door_error=False
+    return True
 
 
 def sync_door_with_fan():
@@ -655,20 +639,22 @@ def lcd_errors():
 
 
 async def task_lcd():
+    # Xoay vong: 5 trang so lieu + trang cua/servo + tung loi (neu co), moi trang 2.5 giay.
     page=0
     while not shutdown:
         try:
-            errors=lcd_errors()
-            if errors:
-                item=errors[(time.ticks_ms()//2500)%len(errors)]
-                a,b=item
-            else:
-                if page==0: a,b='DO AM DAT:',fmt(sensors['soilOne'],'%')
-                elif page==1: a,b='NHIET DO:',fmt(sensors['temperature'],'C')
-                elif page==2: a,b='DO AM KK:',fmt(sensors['humidity'],'%')
-                elif page==3: a,b='DO SANG:',fmt(sensors['lightLux'],' lux')+' '+fmt(sensors['light'],'%')
-                else: a,b='NONG DO CO2:',fmt(sensors['co2Ppm'],' ppm')
-                page=(page+1)%5
+            pages=[('DO AM DAT:',fmt(sensors['soilOne'],'%')),
+                   ('NHIET DO:',fmt(sensors['temperature'],'C')),
+                   ('DO AM KK:',fmt(sensors['humidity'],'%')),
+                   ('DO SANG:',fmt(sensors['lightLux'],' lux')+' '+fmt(sensors['light'],'%')),
+                   ('NONG DO CO2:',fmt(sensors['co2Ppm'],' ppm'))]
+            if servo_D12 is not None:
+                state='DANG CHAY' if door_moving() else ('MO %d do' % DOOR_OPEN_ANGLE if door_open else 'DONG %d do' % DOOR_CLOSED_ANGLE)
+                pages.append(('CUA (SERVO D12):',state))
+            pages+=lcd_errors()
+            page%=len(pages)
+            a,b=pages[page]
+            page+=1
             lcd1602.clear()
             lcd1602.show(a[:16],0,0)
             lcd1602.show(b[:16],1,0)
