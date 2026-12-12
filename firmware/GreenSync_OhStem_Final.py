@@ -11,6 +11,8 @@ HISTORY_HOST = 'greensync-thpthothiky.netlify.app'
 DEVICE_ID = 'farm-01'
 DEVICE_TOKEN = 'NHAP_DEVICE_TOKEN'  # Paste the same value as Netlify environment variable DEVICE_TOKEN.
 HISTORY_CA_FILE = 'history_ca.der'  # Export once with tools/export_worker_ca.ps1 and upload to YOLO UNO.
+# Chung chi goc du phong: neu history_ca.der khong khop may chu, mach tu thu lan luot cac file nay.
+HISTORY_CA_FALLBACKS = ('ca_digicert_g2.der','ca_isrg_x1.der')
 HISTORY_INTERVAL_MS = 60000
 # Relative light index; NOT an absolute measurement of percent light.
 # Adjust using measured low/high lux in the greenhouse; raw lux is always sent.
@@ -825,10 +827,24 @@ def history_context():
     ctx.verify_mode=ssl.CERT_REQUIRED
     try: ctx.check_hostname=True
     except Exception: pass
-    with open(HISTORY_CA_FILE,'rb') as f: ca=f.read()
+    files=history_ca_files()
+    if not files: raise ValueError('No CA certificate file on the board')
+    name=files[history_ca_index%len(files)]
+    with open(name,'rb') as f: ca=f.read()
     if not ca: raise ValueError('CA certificate is empty')
     ctx.load_verify_locations(cadata=ca)
+    print('History CA:',name)
     return ctx
+
+
+history_ca_index=0
+def history_ca_files():
+    found=[]
+    for name in (HISTORY_CA_FILE,)+tuple(HISTORY_CA_FALLBACKS):
+        try:
+            if name and name not in found and os.stat(name)[6]>0: found.append(name)
+        except OSError: pass
+    return found
 
 
 async def wait_for_ms(awaitable,ms):
@@ -886,7 +902,7 @@ async def post_history(payload,ctx):
 
 
 async def task_history():
-    global history_server_state,history_ssl_context,history_seq
+    global history_server_state,history_ssl_context,history_seq,history_ca_index
     try:
         history_ssl_context=history_context()
         history_server_state=None
@@ -923,6 +939,11 @@ async def task_history():
                 history_server_state=False
                 last_send=time.ticks_ms()
                 print('History HTTPS:',exc)
+                # Chung chi khong khop: thu file CA ke tiep (van kiem tra chung chi day du).
+                if len(history_ca_files())>1:
+                    history_ca_index+=1
+                    try: history_ssl_context=history_context()
+                    except Exception as e2: print('History CA:',e2)
         await asleep_ms(1000)
 
 
