@@ -3,6 +3,7 @@ import {BATCH_SIZE,validName,displayName,translateNames} from './label-names.js'
 /* One durable, serialized monitoring state per farm. Read/write routes require the existing pairing code. */
 import {defaultModel,validConfig,modelURL,readMetadata,nextConfig,validateScores} from './model-schema.js';
 import {telegramReady,validWebhook,telegramStatus,telegramLink,telegramUnlink,telegramToggle,telegramChats,claimTelegram,telegramTest,telegramUpdate,sendTelegram} from './telegram.js';
+import {zaloReady,validZaloWebhook,zaloStatus,zaloLink,zaloUnlink,zaloToggle,zaloChats,claimZalo,zaloTest,zaloUpdate,sendZalo,connectZalo} from './zalo.js';
 // Telegram is deliberately retired; keep stored links and secrets for rollback only.
 const TELEGRAM_ENABLED=true; // Active only when TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are set (telegramReady).
 const COOLDOWN=15*60_000, STALE=30_000, OFFLINE=120_000;const TEST_COOLDOWN=60000;
@@ -59,7 +60,7 @@ export function collectEvents(s,now,kind){
   if(kind==='tick'&&s.offlineArmed&&s.sensor&&now-s.sensor.at>OFFLINE&&!s.episodes.offline){s.episodes.offline=true;out.push(evt('offline','YOLO UNO mất kết nối','Không nhận được dữ liệu từ YOLO UNO trong hơn 2 phút. Kiểm tra nguồn, Wi-Fi và MQTT. ',now));}
   return out;
 }
-function claim(s,events,now,onlyEmail=null,telegramEnabled=false){
+function claim(s,events,now,onlyEmail=null,telegramEnabled=false,zaloEnabled=false){
   const day=new Date(now+7*3600000).toISOString().slice(0,10);
   if(s.day!==day){s.day=day;s.daily=0;s.mailDaily=0;}
   s.mailDaily=s.mailDaily||0;
@@ -70,18 +71,19 @@ function claim(s,events,now,onlyEmail=null,telegramEnabled=false){
     const emails=e.webOnly?[]:(onlyEmail?[onlyEmail]:recipientEmails(s)).slice(0,Math.max(0,60-s.mailDaily));
     if((e.emailOnly||e.kind==='email:test')&&!emails.length)continue;
     const telegram=telegramEnabled&&!e.webOnly&&!e.emailOnly&&e.kind!=='email:test'?claimTelegram(s,now):[];
+    const zalo=zaloEnabled&&!e.webOnly&&!e.emailOnly&&e.kind!=='email:test'?claimZalo(s,now):[];
     s.lastAttempts[e.kind]=now;s.daily++;s.mailDaily+=emails.length;
-    out.push({...e,emails,telegram});
+    out.push({...e,emails,telegram,zalo});
   }
   return out;
 }
 
-function publicState(s,now,client,env){const vision=s.vision&&s.model.revision>0&&s.vision.modelRevision===s.model.revision&&s.vision.metadataTag===s.model.metadataTag&&now-s.vision.at<=STALE?s.vision:null;return {ok:true,model:s.model,email:s.recipients?.[client]||'',vision,sensorAt:s.sensor?.at||null,delivery:s.delivery,offline:!!s.episodes.offline,webEvents:(s.webNotifications||[]).slice(-100),telegram:telegramStatus(s,now,client,env)};}
+function publicState(s,now,client,env){const vision=s.vision&&s.model.revision>0&&s.vision.modelRevision===s.model.revision&&s.vision.metadataTag===s.model.metadataTag&&now-s.vision.at<=STALE?s.vision:null;return {ok:true,model:s.model,email:s.recipients?.[client]||'',vision,sensorAt:s.sensor?.at||null,delivery:s.delivery,offline:!!s.episodes.offline,webEvents:(s.webNotifications||[]).slice(-100),telegram:telegramStatus(s,now,client,env),zalo:zaloStatus(s,now,client,env)};}
 export class GreenSyncMonitor {
   constructor(state,env){this.state=state;this.env=env;this.queue=Promise.resolve();this.history=new HistoryStore(state.storage);}
   fetch(req){const run=()=>this.handle(req);const p=this.queue.then(run,run);this.queue=p.catch(()=>{});return p;}
   async handle(req){
-    const u=new URL(req.url),p=u.pathname,client=u.searchParams.get('clientId'),now=Date.now();if((p==='/history'||p==='/history-export'||p==='/history-summary')&&req.method==='GET')return this.history.handle(req,now);if(!TELEGRAM_ENABLED&&p.startsWith('/telegram-'))return fail('Telegram đã ngừng cung cấp.',410);const s=(await this.state.storage.get('monitor'))||initial();s.recipients=s.recipients||{};s.webNotifications=s.webNotifications||[];if(!validConfig(s.model)){s.model=defaultModel();s.vision=null;s.candidate=null;for(const k of Object.keys(s.episodes))if(k.startsWith("ai:"))delete s.episodes[k];}let jobs=[],extra={};const telegramEnabled=TELEGRAM_ENABLED&&telegramReady(this.env);
+    const u=new URL(req.url),p=u.pathname,client=u.searchParams.get('clientId'),now=Date.now();if((p==='/history'||p==='/history-export'||p==='/history-summary')&&req.method==='GET')return this.history.handle(req,now);if(!TELEGRAM_ENABLED&&p.startsWith('/telegram-'))return fail('Telegram đã ngừng cung cấp.',410);const s=(await this.state.storage.get('monitor'))||initial();s.recipients=s.recipients||{};s.webNotifications=s.webNotifications||[];if(!validConfig(s.model)){s.model=defaultModel();s.vision=null;s.candidate=null;for(const k of Object.keys(s.episodes))if(k.startsWith("ai:"))delete s.episodes[k];}let jobs=[],extra={};const telegramEnabled=TELEGRAM_ENABLED&&telegramReady(this.env),zaloEnabled=zaloReady(this.env);
     if(p==='/status'&&req.method==='GET')return json(publicState(s,now,client,this.env));
     let v={};if(req.method==='POST'){try{v=await body(req);}catch{return fail('JSON không hợp lệ.');}}else return fail('Phương thức không hỗ trợ.',405);
     if(p==='/telegram-link'){if(!validClient(client))return fail('Thiếu mã thiết bị.');if(!telegramEnabled)return fail('Telegram chưa được cấu hình trên Worker.',503);const r=telegramLink(s,now,client);if(r.error)return fail(r.error,r.status);extra=r;}
@@ -90,6 +92,20 @@ export class GreenSyncMonitor {
     else if(p==='/telegram-test'){if(!validClient(client))return fail('Thiếu mã thiết bị.');if(!telegramEnabled)return fail('Telegram chưa được cấu hình trên Worker.',503);const r=telegramTest(s,now,client);if(r.error)return fail(r.error,r.status);jobs=[{...evt('telegram:test','GreenSync · Thử Telegram','Thông báo kiểm tra từ GreenSync.',now),emails:[],telegram:r.chats}];}
     else if(p==='/telegram-update'){if(!telegramEnabled)return fail('Telegram chưa được cấu hình.',503);extra.reply=telegramUpdate(s,v,now);}
     else if(p==='/telegram-targets'){extra.chats=telegramChats(s,now);}
+    else if(p==='/zalo-update'){extra.reply=zaloUpdate(s,v,now);}
+    else if(p==='/zalo-targets'){extra.chats=zaloChats(s,now);}
+    else if(p.startsWith('/zalo-')){
+      if(!validClient(client))return fail('Thiếu mã thiết bị.');
+      if(p==='/zalo-unlink')zaloUnlink(s,now,client);
+      else{
+        if(!zaloEnabled)return fail('Zalo chưa được cấu hình trên máy chủ (thiếu ZALO_BOT_TOKEN).',503);
+        const r=p==='/zalo-link'?zaloLink(s,now,client):p==='/zalo-toggle'?zaloToggle(s,now,client,v.enabled):p==='/zalo-test'?zaloTest(s,now,client):{error:'Không tìm thấy endpoint.',status:404};
+        if(r.error)return fail(r.error,r.status);
+        if(p==='/zalo-link')extra=r;
+        if(p==='/zalo-toggle')extra.zalo=zaloStatus(s,now,client,this.env);
+        if(p==='/zalo-test')jobs=[{...evt('zalo:test','GreenSync · Thử Zalo','Thông báo kiểm tra từ GreenSync.',now),emails:[],telegram:[],zalo:r.chats}];
+      }
+    }
     else if(p==='/settings'){if(!validClient(client)||typeof v.email!=='string'||(v.email!==''&&!emailOk(v.email)))return fail('Email hoặc thiết bị không hợp lệ.');if(v.email&&!Object.hasOwn(s.recipients,client)&&Object.keys(s.recipients).length>=20)return fail('Đã đạt giới hạn 20 thiết bị nhận email.',409);if(v.email)s.recipients[client]=v.email;else delete s.recipients[client];}
     else if(p==='/model'){
       if(v.expectedVersion!==s.model.version)return fail('Cấu hình đã thay đổi. Đồng bộ rồi thử lại.',409);
@@ -118,7 +134,7 @@ export class GreenSyncMonitor {
       s.vision={...data,at:now,observedAt:v.observedAt};
       if(data.confidence<=90)s.candidate=null;
       else if(!s.candidate||s.candidate.label!==data.label||now-s.candidate.last>STALE||s.candidate.source!==data.source)s.candidate={label:data.label,source:data.source,first:now,last:now};
-      else {s.candidate.last=now;if(now-s.candidate.first>=4000)jobs=claim(s,collectEvents(s,now,'vision'),now,null,telegramEnabled);}
+      else {s.candidate.last=now;if(now-s.candidate.first>=4000)jobs=claim(s,collectEvents(s,now,'vision'),now,null,telegramEnabled,zaloEnabled);}
     }else if(p==='/sensor'){
       const data=validateSensors(v);if(!data||!isNum(v.observedAt,now-30000,now+10000))return fail('Telemetry không hợp lệ hoặc quá cũ.');
       if(s.sensor&&v.observedAt<=s.sensor.observedAt)return json({ok:true,ignored:true,jobs:[],history:{stored:false}});
@@ -127,11 +143,11 @@ export class GreenSyncMonitor {
         const sample={...data.sensors};for(const k of ['lightLux','co2Ppm']){const x=v.sensors[k];sample[k]=isNum(x,...METRICS[k])?x:null;}
         try{extra.history={stored:await this.history.record(v.historyUsername,sample,v.observedAt,now)};}catch(e){extra.history={error:'Không lưu được lịch sử.'};console.warn('GreenSync history write unavailable');}
       }
-      s.sensor={...data,at:now,observedAt:v.observedAt};jobs=claim(s,collectEvents(s,now,'sensor'),now,null,telegramEnabled);
+      s.sensor={...data,at:now,observedAt:v.observedAt};jobs=claim(s,collectEvents(s,now,'sensor'),now,null,telegramEnabled,zaloEnabled);
     }
-    else if(p==='/tick'){try{if(this.state.storage.blob)await this.history.cleanup(Math.floor(now/1000));}catch{console.warn('GreenSync history cleanup unavailable');}jobs=claim(s,collectEvents(s,now,'tick'),now,null,telegramEnabled);}
+    else if(p==='/tick'){try{if(this.state.storage.blob)await this.history.cleanup(Math.floor(now/1000));}catch{console.warn('GreenSync history cleanup unavailable');}jobs=claim(s,collectEvents(s,now,'tick'),now,null,telegramEnabled,zaloEnabled);}
     else if(p==='/test'){const email=s.recipients[client];if(!email)return fail('Chưa lưu email người nhận.');jobs=claim(s,[evt('email:test','GreenSync · Thử email','Đây là thông báo kiểm tra do người quản trị yêu cầu.',now)],now,email);if(!jobs.length)return fail('Vừa gửi thử, chờ 1 phút rồi bấm lại (hoặc đã hết giới hạn 60 thư hôm nay).',429);}
-    else if(p==='/delivery'){s.delivery={at:now,email:typeof v.email==='string'?v.email.slice(0,40):'unknown',push:isNum(v.push,0,200)?v.push:0,telegram:isNum(v.telegram,0,20)?v.telegram:0,telegramFailed:isNum(v.telegramFailed,0,20)?v.telegramFailed:0};}
+    else if(p==='/delivery'){s.delivery={at:now,email:typeof v.email==='string'?v.email.slice(0,40):'unknown',push:isNum(v.push,0,200)?v.push:0,telegram:isNum(v.telegram,0,20)?v.telegram:0,telegramFailed:isNum(v.telegramFailed,0,20)?v.telegramFailed:0,zalo:isNum(v.zalo,0,20)?v.zalo:0,zaloFailed:isNum(v.zaloFailed,0,20)?v.zaloFailed:0};}
     else if(p==='/weather'){if(typeof v.id!=='string'||v.id.length>100||typeof v.title!=='string'||typeof v.body!=='string')return fail('Dữ liệu thời tiết không hợp lệ.');if(!(s.weatherSeen||[]).includes(v.id)){jobs=claim(s,[{...evt('weather:'+v.id,v.title.slice(0,120),v.body.slice(0,250),now,{level:'info',webOnly:true})}],now);if(jobs.length)s.weatherSeen=[...(s.weatherSeen||[]),v.id].slice(-100);}}
     else return fail('Không tìm thấy endpoint.',404);
     if(jobs.length){for(const j of jobs){if(!s.webNotifications.some(x=>x.id===j.id))s.webNotifications.push({id:j.id,kind:j.kind,title:j.title,body:j.body,level:j.level||'info',t:j.t,action:j.action||null});}s.webNotifications=s.webNotifications.slice(-100);}
@@ -151,10 +167,11 @@ export async function sendMail(job,env,fetcher=fetch){
 async function deliver(env,jobs,push){const results=[];for(const job of jobs){let p=0;let email='disabled';
   // Run Telegram independently of slow email/push delivery; do not include recipient IDs in push payloads.
   const tgTask=(async()=>{const tg=[];if(TELEGRAM_ENABLED&&job.telegram?.length){try{const current=await call(env,'telegram-targets',{});if(!current.ok)return job.telegram.map(()=> 'failed');const active=(await current.json()).chats;const targets=job.telegram.filter(chat=>active.includes(chat));for(let i=0;i<targets.length;i+=5)tg.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendTelegram(chat,`${job.title}\n${job.body}`,env))));}catch{tg.push('failed');}}return tg;})();
-  const pushTask=(async()=>{if(!['email:test','telegram:test'].includes(job.kind)&&!job.emailOnly&&env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT){try{const {emails:_,telegram:__,kind:___,...payload}=job;return (await push(payload,env)).sent||0;}catch{}}return 0;})();
+  const zaloTask=(async()=>{if(!job.zalo?.length)return [];try{const current=await call(env,'zalo-targets',{});if(!current.ok)return job.zalo.map(()=>'failed');const active=(await current.json()).chats,targets=job.zalo.filter(chat=>active.includes(chat)),out=[];for(let i=0;i<targets.length;i+=5)out.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendZalo(chat,`${job.title}\n${job.body}`,env))));return out;}catch{return ['failed'];}})();
+  const pushTask=(async()=>{if(!['email:test','telegram:test','zalo:test'].includes(job.kind)&&!job.emailOnly&&env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT){try{const {emails:_,telegram:__,zalo:____,kind:___,...payload}=job;return (await push(payload,env)).sent||0;}catch{}}return 0;})();
   const mailTask=(async()=>{const states=[];for(const recipient of job.emails||[])states.push(await sendMail({...job,email:recipient,id:crypto.randomUUID()},env));return states;})();
-  const [tg,states,sentPush]=await Promise.all([tgTask,mailTask,pushTask]);p=sentPush;email=states.length?(states.every(x=>x==='accepted')?'accepted':states.find(x=>x!=='accepted')):'disabled';
-  const telegram=tg.filter(x=>x==='accepted').length,telegramFailed=tg.length-telegram;results.push({kind:job.kind,email,push:p,emailsAccepted:states.filter(x=>x==='accepted').length,telegram,telegramFailed,telegramStatus:tg.length?(telegram===tg.length?'accepted':tg.find(x=>x!=='accepted')):'disabled'});await call(env,'delivery',{email,push:p,telegram,telegramFailed});}return results;}
+  const [tg,states,sentPush,zl]=await Promise.all([tgTask,mailTask,pushTask,zaloTask]);const zalo=zl.filter(x=>x==='accepted').length,zaloFailed=zl.length-zalo;p=sentPush;email=states.length?(states.every(x=>x==='accepted')?'accepted':states.find(x=>x!=='accepted')):'disabled';
+  const telegram=tg.filter(x=>x==='accepted').length,telegramFailed=tg.length-telegram;results.push({kind:job.kind,email,push:p,emailsAccepted:states.filter(x=>x==='accepted').length,telegram,telegramFailed,telegramStatus:tg.length?(telegram===tg.length?'accepted':tg.find(x=>x!=='accepted')):'disabled',zalo,zaloFailed,zaloStatus:zl.length?(zl.find(x=>x!=='accepted')||'accepted'):'disabled'});await call(env,'delivery',{email,push:p,telegram,telegramFailed,zalo,zaloFailed});}return results;}
 // This is the sole public route that accepts a Telegram webhook; internal state routes remain private.
 export async function handleTelegramWebhook(req,env,ctx){
   if(req.method!=='POST')return fail('Phương thức không hỗ trợ.',405);
@@ -166,12 +183,25 @@ export async function handleTelegramWebhook(req,env,ctx){
   if(value.reply){const job=sendTelegram(value.reply.chat,value.reply.text,env);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
   return json({ok:true});
 }
+// Webhook công khai của Zalo Bot; xác thực bằng header X-Bot-Api-Secret-Token.
+export async function handleZaloWebhook(req,env,ctx){
+  if(req.method!=='POST')return fail('Phương thức không hỗ trợ.',405);
+  if(!zaloReady(env))return fail('Zalo chưa cấu hình.',503);
+  if(!await validZaloWebhook(req,env))return fail('Webhook không được xác thực.',403);
+  // Zalo gửi một yêu cầu thử khi đăng ký webhook; nội dung lạ vẫn trả 200 để việc xác minh thành công.
+  let data;try{data=await body(req,65536);}catch{return json({ok:true,ignored:true});}
+  const res=await call(env,'zalo-update',data);if(!res.ok)return res;const {reply}=await res.json();
+  if(reply){const job=sendZalo(reply.chat,reply.text,env);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
+  return json({ok:true});
+}
+// Luôn đăng ký địa chỉ chính của site (URL do Netlify cấp), không dùng địa chỉ bản xem thử.
+function publicOrigin(req,env){try{const u=new URL(env.URL);if(u.protocol==='https:')return u.origin;}catch{}return new URL(req.url).origin;}
 export async function handleMonitor(req,env,push,ctx){
   const p=new URL(req.url).pathname.replace('/api/monitor/','');
   // Read-only status is public so the dashboard opens without a code; every change still needs the code.
   if(!(p==='status'&&req.method==='GET')&&!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);
   if(p==='push-test'){if(req.method!=='POST')return fail('Phương thức không hỗ trợ.',405);if(!env.VAPID_PUBLIC_KEY||!env.VAPID_PRIVATE_KEY||!env.VAPID_SUBJECT)return fail('Máy chủ chưa đủ VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.',503);try{const r=await push({kind:'push:test',id:crypto.randomUUID(),title:'GreenSync · Thử thông báo',body:'Thông báo đẩy trên điện thoại đang hoạt động.',level:'info',t:Date.now(),action:null},env);return json({ok:true,push:r});}catch(e){return fail('Gửi thông báo đẩy thất bại.',502);}}if(!TELEGRAM_ENABLED&&p.startsWith('telegram-'))return fail('Telegram đã ngừng cung cấp.',410);
-  if(!['status','settings','vision','sensor','test','model','model-alerts','model-names','model-translate','telegram-link','telegram-unlink','telegram-test','telegram-toggle'].includes(p))return fail('Không tìm thấy endpoint.',404);
+  if(!['status','settings','vision','sensor','test','model','model-alerts','model-names','model-translate','telegram-link','telegram-unlink','telegram-test','telegram-toggle','zalo-link','zalo-unlink','zalo-test','zalo-toggle'].includes(p))return fail('Không tìm thấy endpoint.',404);
   if((p==='status'?req.method!=='GET':req.method!=='POST'))return fail('Phương thức không hỗ trợ.',405);
   let data;if(req.method==='POST'){try{data=await body(req);}catch{return fail('JSON không hợp lệ.');}}
   const clientId=req.headers.get('X-GS-Client');if(!validClient(clientId))return fail('Thiếu mã thiết bị giám sát. Tải lại GreenSync.');
@@ -182,9 +212,10 @@ export async function handleMonitor(req,env,push,ctx){
     if(!c.revision||!Array.isArray(labels)||!labels.length||labels.length>BATCH_SIZE||new Set(labels).size!==labels.length||!labels.every(k=>{const i=c.labels.indexOf(k);return i>=0&&(!c.viNames?.[i]||c.viNames[i].kind==='fallback');}))return fail('Danh sách nhãn cần dịch không hợp lệ.');
     const names=await translateNames(labels,env);return call(env,'model-names-auto',{expectedVersion:c.version,entries:labels.map((label,i)=>({label,...names[i]}))},clientId);
   }
-  const res=await call(env,p,data,clientId);if(!res.ok)return res;const value=await res.json();const jobs=value.jobs||[];delete value.jobs;
+  let zaloBot='';if(p==='zalo-link'&&zaloReady(env)){const c=await connectZalo(publicOrigin(req,env),env);if(c.error)return fail(c.error,502);zaloBot=c.bot;}
+  const res=await call(env,p,data,clientId);if(!res.ok)return res;const value=await res.json();if(zaloBot)value.bot=zaloBot;const jobs=value.jobs||[];delete value.jobs;
   value.webEvents=[...(Array.isArray(value.webEvents)?value.webEvents:[]),...jobs.map(j=>({id:j.id,kind:j.kind,title:j.title,body:j.body,level:j.level||'info',t:j.t,action:j.action||null}))].slice(-100);
-  if(p==='test'||p==='telegram-test'){value.delivery=await deliver(env,jobs.filter(j=>!j.webOnly),push);return json(value);}
+  if(p==='test'||p==='telegram-test'||p==='zalo-test'){value.delivery=await deliver(env,jobs.filter(j=>!j.webOnly),push);return json(value);}
   const outbound=jobs.filter(j=>!j.webOnly);
   if(outbound.length){const job=deliver(env,outbound,push);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
   return json(value);
