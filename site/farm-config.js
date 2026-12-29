@@ -30,6 +30,7 @@
     irrigationStatus: { label: 'Trạng thái xác nhận YOLO UNO', channel: 'V19', direction: 'rx', type: 'json', feature: 'irrigation' },
     clock: { label: 'Đồng bộ giờ UTC', channel: 'V20', direction: 'tx', type: 'number', feature: 'irrigation' },
     doorSync: { label: 'Đồng bộ cửa với quạt', channel: 'V22', direction: 'both', type: 'device' },
+    rainDelay: { label: 'Hoãn tưới theo dự báo mưa', channel: 'V25', direction: 'tx', type: 'number' },
     door: { label: 'Servo cửa D12', channel: 'V23', direction: 'tx', type: 'device' },
   };
   const clone = (value) => JSON.parse(JSON.stringify(value));

@@ -11,6 +11,9 @@ HISTORY_HOST = 'greensync-thpthothiky.netlify.app'
 DEVICE_ID = 'farm-01'
 DEVICE_TOKEN = 'NHAP_DEVICE_TOKEN'  # Paste the same value as Netlify environment variable DEVICE_TOKEN.
 HISTORY_CA_FILE = 'history_ca.der'  # Export once with tools/export_worker_ca.ps1 and upload to YOLO UNO.
+# Chung chi goc du phong: neu history_ca.der khong khop may chu, mach tu thu lan luot cac file nay,
+# roi toi cac chung chi goc cong khai gan san trong code (KHONG can tai file len mach).
+HISTORY_CA_FALLBACKS = ('ca_digicert_g2.der','ca_isrg_x1.der')
 HISTORY_INTERVAL_MS = 60000
 # Relative light index; NOT an absolute measurement of percent light.
 # Adjust using measured low/high lux in the greenhouse; raw lux is always sent.
@@ -31,6 +34,20 @@ SOIL_PRINT_RAW = True
 # rut ra / dut day). Tu chay lai khi do am dat len tren nguong hoac khoi dong lai.
 SOIL_MAX_DRY_RUNS = 3
 SOIL_MIN_RISE = 3
+# ---- HOAN TUOI THEO DU BAO MUA (Open-Meteo, khong can tai khoan hay ma khoa) ----
+# Mach tu lay du bao 6 gio toi. Neu sap mua thi hoan tuoi TU DONG toi da 6 gio.
+# Dat qua kho (thap hon nguong dat kho RAIN_SOIL_MARGIN %) hoac mat du bao -> van tuoi nhu thuong.
+# Nguong mua giong thong bao "Du bao mua trong 6 gio" tren website.
+RAIN_LAT = '9.1764'
+RAIN_LON = '105.1524'
+RAIN_MIN_PROB = 75        # xac suat mua cao nhat trong 6 gio toi (%)
+RAIN_MIN_MM = 3           # tong luong mua du bao trong 6 gio toi (mm)
+RAIN_SOIL_MARGIN = 10
+RAIN_HOLD_MS = 6*3600*1000
+RAIN_FETCH_MS = 30*60*1000
+RAIN_RETRY_MS = 5*60*1000
+RAIN_STALE_MS = 2*3600*1000
+RAIN_DEMO_MS = 5*60*1000  # nut "Thu voi mua gia lap" tren web
 # Optional existing UART only. Off by default: full four-class recognition is on the camera station.
 # Use 'vision_a1_a2' ONLY if the previous AI Vision extension and wiring A1/A2 are already present.
 CAMERA_MODE = 'off'
@@ -38,12 +55,12 @@ CAMERA_MODEL_URL = 'https://teachablemachine.withgoogle.com/models/QaF13FUWm/'
 CAMERA_CONFIDENCE_THRESHOLD = 90
 CAMERA_HOLD_MS = 2000
 # ---- CUA / MAI NHA KINH: SERVO 180 DO o chan D12 ----
-# Cach quay: danh sach (goc toi, toc do). Toc do 1 = cham nhat (1 do moi buoc), 100 = nhanh nhat (nhay thang).
-# DONG: 90 -> 15 cham (1), 15 -> 5 cham (1), 5 -> 0 nhanh (100).
-DOOR_CLOSE_STEPS = [(15, 1), (5, 1), (0, 100)]
-# MO: 0 -> 90 nhanh (100). Muon mo cham thi doi 100 thanh 1.
-DOOR_OPEN_STEPS = [(90, 100)]
-DOOR_STEP_MS = 30              # thoi gian giua 2 buoc (ms). Tang (vd 50) = cham hon nua
+# Dung thu vien servo cua OhStem: servo1.run_angle(angle=..., speed=...), giong code mau cua nhom.
+# Moi chang: (goc toi, toc do 1..100, nghi sau chang ms). Toc do 1 = cham nhat, 100 = nhanh nhat.
+# DONG: 90 -> 15 (toc do 1), nghi 200 ms -> 5 (toc do 1), nghi 350 ms -> 0 (toc do 100).
+DOOR_CLOSE_STEPS = [(15, 1, 200), (5, 1, 350), (0, 100, 0)]
+# MO: -> 90 voi toc do 90.
+DOOR_OPEN_STEPS = [(90, 90, 0)]
 DOOR_OPEN_ANGLE = DOOR_OPEN_STEPS[-1][0]      # goc cuoi khi MO (lay tu danh sach tren)
 DOOR_CLOSED_ANGLE = DOOR_CLOSE_STEPS[-1][0]   # goc cuoi khi DONG
 
@@ -51,6 +68,7 @@ from pins import *
 from relay_4chs import *
 from mqtt_as import MQTTClient, config
 from yolo_uno import *
+from servo import *
 from dht20 import *
 from lcd1602 import *
 from veml6040_sensor import *
@@ -78,7 +96,7 @@ COMMANDS = {'V5':'light', 'V6':'pump', 'V7':'fan', 'V8':'mode',
             'V12':'lightOn', 'V13':'lightOff', 'V14':'soilDry',
             'V15':'pumpDuration', 'V16':'fanOn', 'V17':'fanOff',
             'V18':'irrigation', 'V20':'clock', 'V21':'ricePump',
-            'V22':'doorSync', 'V23':'door'}
+            'V22':'doorSync', 'V23':'door', 'V25':'rainDelay'}
 SENSOR_TOPICS = [('soilOne','V1'), ('temperature','V2'), ('humidity','V3'),
                  ('lightLux','V4'), ('co2Ppm','V9'), ('light','V11')]
 DEFAULT_THRESHOLDS = {'lightOn': 3, 'lightOff': 5, 'soilDry': 40,
@@ -104,6 +122,13 @@ pump_deadline = None
 pump_source = None
 error_text = ''
 door_sync_fan = False
+rain_enabled = True
+rain_data = None          # {'prob':%, 'mm':mm} cua 6 gio toi
+rain_at = None            # luc lay du bao (ticks)
+rain_demo_at = None       # luc bat dau mua gia lap (ticks)
+rain_hold_start = None
+rain_hold_done = False    # da hoan du 6 gio, khong hoan them
+rain_pending = None       # so giay cua moc lich dang hoan
 door_open = False
 door_error = False
 sensor_errors = {}
@@ -137,7 +162,7 @@ soil_A0 = optional_device('A0', lambda: Pins(A0_PIN))
 i2c_bus = optional_device('I2C', lambda: machine.SoftI2C(scl=SCL_PIN, sda=SDA_PIN))
 dht20 = optional_device('DHT20', DHT20)
 lcd1602 = optional_device('LCD1602', LCD1602)
-servo_D12 = optional_device('D12 servo', lambda: Pins(D12_PIN))
+servo_D12 = optional_device('D12 servo', lambda: Servo(D12_PIN, 180))
 co2_sensor = optional_device('ACD1100', lambda: ACD1100(i2c_bus=i2c_bus)) if i2c_bus is not None else None
 
 
@@ -200,7 +225,7 @@ def save_settings():
         with open(PATH+'.tmp', 'w') as f:
             json.dump({'thresholds':thresholds, 'irrigation':irrigation,
                        'manual_mode':manual_mode, 'last_slots':last_slots,
-                       'door_sync_fan':door_sync_fan}, f)
+                       'door_sync_fan':door_sync_fan,'rain_enabled':rain_enabled}, f)
         try: os.remove(PATH+'.bak')
         except OSError: pass
         try: os.rename(PATH, PATH+'.bak')
@@ -213,7 +238,7 @@ def save_settings():
 
 
 def load_settings():
-    global irrigation, manual_mode, last_slots, door_sync_fan
+    global irrigation, manual_mode, last_slots, door_sync_fan, rain_enabled
     for file in (PATH, PATH+'.bak'):
         try:
             with open(file, 'r') as f: data = json.load(f)
@@ -227,67 +252,63 @@ def load_settings():
                 manual_mode = data.get('manual_mode') is not False
             last_slots = [x for x in data.get('last_slots',[]) if isinstance(x,str)][-32:]
             door_sync_fan = data.get('door_sync_fan') is True
+            rain_enabled = data.get('rain_enabled') is not False
             return
         except Exception as exc:
             print('LOAD', file, exc)
 
 
-# Quay theo tung chang: moi DOOR_STEP_MS ms nhich toi diem ke tiep voi toc do cua chang do.
-door_angle = None              # goc hien tai (None = chua biet, luc moi cap dien)
-door_plan = []                 # cac chang con lai: [(goc, toc do), ...]
-door_step_at = 0
+# Cua chay trong task_door: lan luot await servo_D12.run_angle(...) theo DOOR_*_STEPS.
+door_want = None               # True = can mo, False = can dong, None = khong co lenh moi
+door_busy = False
 
 
 def door_moving():
-    return len(door_plan) > 0
+    return door_busy or door_want is not None
 
 
-def make_plan(current, steps, closing):
-    # Chi giu cac chang nam phia truoc theo chieu quay (dao chieu giua chung van dung).
-    plan = []
-    for a, spd in steps:
-        a = clamp(int(a), 0, 180)
-        if (closing and a < current) or (not closing and a > current):
-            plan.append((a, clamp(int(spd), 1, 100)))
-    return plan
-
-
-def door_tick():
-    global door_angle, door_step_at
-    if servo_D12 is None or not door_plan: return
-    now = time.ticks_ms()
-    if time.ticks_diff(now, door_step_at) < DOOR_STEP_MS: return
-    door_step_at = now
-    goal, spd = door_plan[0]
-    if spd >= 100 or abs(goal - door_angle) <= spd: door_angle = goal
-    else: door_angle += spd if goal > door_angle else -spd
-    servo_D12.servo_write(door_angle)
-    if door_angle == goal:
-        door_plan.pop(0)
-        if not door_plan: print('SERVO D12: da toi', door_angle, 'do')
+async def run_door(opened):
+    global door_busy
+    door_busy = True
+    steps = DOOR_OPEN_STEPS if opened else DOOR_CLOSE_STEPS
+    print('SERVO D12:', 'MO' if opened else 'DONG', steps)
+    try:
+        for step in steps:
+            if door_want is not None and door_want != opened: break   # co lenh nguoc chieu -> doi huong
+            angle, spd, pause = step
+            await servo_D12.run_angle(angle=clamp(int(angle),0,180), speed=clamp(int(spd),1,100))
+            if pause: await asleep_ms(int(pause))
+        else:
+            print('SERVO D12: da toi', steps[-1][0], 'do')
+    finally:
+        door_busy = False
 
 
 def door_close_blocking():
-    # Dung khi tat chuong trinh: dong cham roi moi thoat.
+    # Khi tat chuong trinh: dua cua ve goc dong ngay (khong cho cham).
     try:
-        set_door(False, True)
-        t0 = time.ticks_ms()
-        while door_moving() and time.ticks_diff(time.ticks_ms(), t0) < 15000:
-            door_tick()
-            time.sleep_ms(5)
+        write = getattr(servo_D12, 'write_angle', None) or getattr(servo_D12, 'angle', None)
+        if write: write(DOOR_CLOSED_ANGLE)
     except Exception as exc:
         print('SERVO D12:', exc)
 
 
 async def task_door():
+    global door_want, door_error, error_text
     while not shutdown:
-        try: door_tick()
-        except Exception as exc: print('SERVO D12:', exc)
-        await asleep_ms(5)
+        want = door_want
+        if want is not None:
+            door_want = None
+            try: await run_door(want)
+            except Exception as exc:
+                door_error = True
+                error_text = 'Servo D12 error'
+                print('SERVO D12:', exc)
+        await asleep_ms(20)
 
 
 def set_door(opened, force=False):
-    global door_open, door_error, error_text, door_angle, door_plan
+    global door_open, door_error, error_text, door_want
     opened=bool(opened)
     if servo_D12 is None:
         if not door_error: print('SERVO D12 unavailable')
@@ -295,22 +316,10 @@ def set_door(opened, force=False):
         error_text='Servo D12 error'
         return False
     if not force and door_open==opened and not door_error: return True
-    try:
-        target = clamp(int(DOOR_OPEN_ANGLE if opened else DOOR_CLOSED_ANGLE), 0, 180)
-        if door_angle is None:
-            # Moi cap dien: chua biet servo dang o dau -> dua thang ve goc dich.
-            servo_D12.servo_write(target)
-            door_angle = target
-        door_plan = make_plan(door_angle, DOOR_OPEN_STEPS if opened else DOOR_CLOSE_STEPS, not opened)
-        print('SERVO D12:', 'MO' if opened else 'DONG', '->', door_plan)
-        door_open=opened
-        door_error=False
-        return True
-    except Exception as exc:
-        door_error=True
-        error_text='Servo D12 error'
-        print('SERVO D12:',exc)
-        return False
+    door_want=opened
+    door_open=opened
+    door_error=False
+    return True
 
 
 def sync_door_with_fan():
@@ -441,9 +450,61 @@ def soil_auto_water(soil):
     if start_pump(thresholds['pumpDuration'], 'moisture'): soil_auto_runs += 1
 
 
+def rain_expire():
+    # Bo du lieu qua han. Goi thuong xuyen de ticks_diff khong bi tran vong.
+    global rain_data, rain_demo_at
+    now = time.ticks_ms()
+    if rain_data is not None and time.ticks_diff(now, rain_at) > RAIN_STALE_MS: rain_data = None
+    if rain_demo_at is not None and time.ticks_diff(now, rain_demo_at) > RAIN_DEMO_MS: rain_demo_at = None
+
+
+def rain_expected():
+    rain_expire()
+    if not rain_enabled: return False
+    if rain_demo_at is not None: return True
+    return rain_data is not None and rain_data['prob'] >= RAIN_MIN_PROB and rain_data['mm'] >= RAIN_MIN_MM
+
+
+def rain_reset():
+    global rain_hold_start, rain_hold_done, rain_pending
+    rain_hold_start, rain_hold_done, rain_pending = None, False, None
+
+
+def rain_hold(soil):
+    # True = dang can tuoi nhung nen cho mua. Moi truong hop khong chac chan deu tra ve False (tuoi).
+    global rain_hold_start, rain_hold_done
+    if not rain_expected():
+        rain_hold_start, rain_hold_done = None, False
+        return False
+    if rain_hold_done: return False
+    if soil is None or soil <= thresholds['soilDry'] - RAIN_SOIL_MARGIN:
+        rain_hold_start = None
+        return False
+    now = time.ticks_ms()
+    if rain_hold_start is None:
+        rain_hold_start = now
+        print('HOAN TUOI: sap mua', 'gia lap' if rain_demo_at is not None else rain_data)
+    if time.ticks_diff(now, rain_hold_start) >= RAIN_HOLD_MS:
+        rain_hold_start, rain_hold_done = None, True
+        print('HOAN TUOI: da du 6 gio, tuoi binh thuong')
+        return False
+    return True
+
+
+def rain_snapshot():
+    data = rain_data or {}
+    left = None
+    if rain_hold_start is not None:
+        left = max(0, RAIN_HOLD_MS - time.ticks_diff(time.ticks_ms(), rain_hold_start))//60000
+    return {'enabled':rain_enabled,'prob':data.get('prob'),'mm':data.get('mm'),
+            'hold':rain_hold_start is not None,'left_min':left,'demo':rain_demo_at is not None}
+
+
 def apply_automatic():
-    global last_slots, error_text
-    if manual_mode: return
+    global last_slots, error_text, rain_pending
+    if manual_mode:
+        rain_reset()
+        return
     # A stale or absent reading turns its dependent load off.
     fresh = last_sample is not None and time.ticks_diff(time.ticks_ms(),last_sample) <= 12000
     light = sensors['light'] if fresh else None
@@ -464,8 +525,14 @@ def apply_automatic():
         if soil is not None and soil > thresholds['soilDry']:
             soil_auto_reset()
         if (day_ok or (local is None and len(irrigation['days']) == 7)) and soil is not None and soil <= thresholds['soilDry']:
-            soil_auto_water(soil)
+            if outputs['pump'] is False and not rain_hold(soil): soil_auto_water(soil)
+        else: rain_reset()
         return
+    soil = sensors['soilOne'] if fresh else None
+    if rain_pending is not None and outputs['pump'] is False:
+        # Moc lich dang hoan: tuoi bu khi het mua / du 6 gio / dat qua kho; bo qua neu dat da du am.
+        if soil is not None and soil >= thresholds['soilDry']+12: rain_reset()
+        elif not rain_hold(soil) and start_pump(rain_pending, 'schedule'): rain_reset()
     if not day_ok or local is None or outputs['pump'] is not False: return
     hhmm = '%02d:%02d' % (local[3], local[4])
     date_key = '%04d-%02d-%02d' % (local[0],local[1],local[2])
@@ -480,7 +547,10 @@ def apply_automatic():
             last_slots = previous
             error_text = 'Schedule save failed; pump not started'
             return
-        start_pump(slot['seconds'], 'schedule')
+        if rain_pending is None: rain_hold_seconds = slot['seconds']
+        else: rain_hold_seconds = max(rain_pending, slot['seconds'])
+        if rain_hold(soil): rain_pending = rain_hold_seconds
+        elif start_pump(slot['seconds'], 'schedule'): rain_reset()
         return
 
 
@@ -489,7 +559,7 @@ def as_text(value):
 
 
 def apply_command(channel, payload):
-    global manual_mode, irrigation, error_text, thresholds, door_sync_fan
+    global manual_mode, irrigation, error_text, thresholds, door_sync_fan, rain_enabled, rain_demo_at
     key = COMMANDS.get(channel)
     error_text = ''
     if key in RELAY_MAP:
@@ -535,6 +605,7 @@ def apply_command(channel, payload):
         if candidate != previous:
             stop_pump(True)
             irrigation = candidate
+            rain_reset()
             if not save_settings():
                 irrigation = previous
                 error_text = 'Irrigation save failed'
@@ -556,6 +627,18 @@ def apply_command(channel, payload):
             error_text='Door manual save failed'
             return
         if not set_door(payload=='90',True): error_text='Servo D12 error'
+    elif key == 'rainDelay':
+        # 0 = tat, 1 = bat, 2 = thu 5 phut voi mua gia lap (khong luu).
+        if payload not in ('0','1','2'): error_text='Invalid rain delay'; return
+        if payload == '2':
+            rain_demo_at = time.ticks_ms()
+            return
+        previous=rain_enabled
+        rain_enabled=payload=='1'
+        rain_demo_at=None
+        if rain_enabled!=previous and not save_settings():
+            rain_enabled=previous
+            error_text='Rain delay save failed'
     elif key == 'clock':
         if not set_clock(payload): error_text = 'Invalid UTC time'
 
@@ -652,20 +735,24 @@ def lcd_errors():
 
 
 async def task_lcd():
+    # Xoay vong: 5 trang so lieu + trang cua/servo + tung loi (neu co), moi trang 2.5 giay.
     page=0
     while not shutdown:
         try:
-            errors=lcd_errors()
-            if errors:
-                item=errors[(time.ticks_ms()//2500)%len(errors)]
-                a,b=item
-            else:
-                if page==0: a,b='DO AM DAT:',fmt(sensors['soilOne'],'%')
-                elif page==1: a,b='NHIET DO:',fmt(sensors['temperature'],'C')
-                elif page==2: a,b='DO AM KK:',fmt(sensors['humidity'],'%')
-                elif page==3: a,b='DO SANG:',fmt(sensors['lightLux'],' lux')+' '+fmt(sensors['light'],'%')
-                else: a,b='NONG DO CO2:',fmt(sensors['co2Ppm'],' ppm')
-                page=(page+1)%5
+            pages=[('DO AM DAT:',fmt(sensors['soilOne'],'%')),
+                   ('NHIET DO:',fmt(sensors['temperature'],'C')),
+                   ('DO AM KK:',fmt(sensors['humidity'],'%')),
+                   ('DO SANG:',fmt(sensors['lightLux'],' lux')+' '+fmt(sensors['light'],'%')),
+                   ('NONG DO CO2:',fmt(sensors['co2Ppm'],' ppm'))]
+            if servo_D12 is not None:
+                state='DANG CHAY' if door_moving() else ('MO %d do' % DOOR_OPEN_ANGLE if door_open else 'DONG %d do' % DOOR_CLOSED_ANGLE)
+                pages.append(('CUA (SERVO D12):',state))
+            if rain_hold_start is not None: pages.append(('HOAN TUOI:','Mua gia lap' if rain_demo_at is not None else 'Sap co mua'))
+            if rain_enabled: pages.append(('MUA 6 GIO TOI:','Chua co du bao' if rain_data is None else '%d%% %smm' % (rain_data['prob'],rain_data['mm'])))
+            pages+=lcd_errors()
+            page%=len(pages)
+            a,b=pages[page]
+            page+=1
             lcd1602.clear()
             lcd1602.show(a[:16],0,0)
             lcd1602.show(b[:16],1,0)
@@ -754,7 +841,7 @@ def snapshot():
             'sensors':sensors if fresh else {k:None for k,_ in SENSOR_TOPICS},
             'door_open':door_open,'door_moving':door_moving(),'door_sync_fan':door_sync_fan,'door_error':door_error,
             'wifi_online':wifi_connected(),'mqtt_online':mqtt_online,'history_server_ok':history_server_state is True,
-            'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'camera':camera_snapshot()}
+            'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'rain':rain_snapshot(),'camera':camera_snapshot()}
 
 
 async def task_network():
@@ -825,10 +912,32 @@ def history_context():
     ctx.verify_mode=ssl.CERT_REQUIRED
     try: ctx.check_hostname=True
     except Exception: pass
-    with open(HISTORY_CA_FILE,'rb') as f: ca=f.read()
+    sources=history_ca_sources()
+    name=sources[history_ca_index%len(sources)]
+    if name in HISTORY_CA_EMBEDDED:
+        import binascii
+        ca=binascii.a2b_base64(HISTORY_CA_EMBEDDED[name])
+    else:
+        with open(name,'rb') as f: ca=f.read()
     if not ca: raise ValueError('CA certificate is empty')
     ctx.load_verify_locations(cadata=ca)
+    print('History CA:',name)
     return ctx
+
+
+# Chung chi goc cong khai (DER, base64), giong cac file trong tools/ca/.
+HISTORY_CA_EMBEDDED = {
+    'embedded:DigiCert Global Root G2':'MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBhMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBHMjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVTMRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5jb20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQq2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5WztCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQvIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NGFdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ918rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTepLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTflMrY=',
+    'embedded:ISRG Root X1':'MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAwTzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2VhcmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJuZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBYMTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygch77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6UA5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sWT8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyHB5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UCB5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUvKBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWnOlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTnjh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbwqHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CIrU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkqhkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZLubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KKNFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7UrTkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdCjNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVcoyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPAmRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57demyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=',
+}
+history_ca_index=0
+def history_ca_sources():
+    found=[]
+    for name in (HISTORY_CA_FILE,)+tuple(HISTORY_CA_FALLBACKS):
+        try:
+            if name and name not in found and os.stat(name)[6]>0: found.append(name)
+        except OSError: pass
+    return found+list(HISTORY_CA_EMBEDDED)
 
 
 async def wait_for_ms(awaitable,ms):
@@ -837,6 +946,35 @@ async def wait_for_ms(awaitable,ms):
     if hasattr(asyncio,'wait_for'):
         return await asyncio.wait_for(awaitable,ms/1000)
     return await awaitable
+
+
+async def read_http_json(reader):
+    status=await reader.readline()
+    parts=status.split()
+    if len(parts)<2: raise OSError('Invalid HTTP response')
+    code=int(parts[1])
+    headers={}
+    for _ in range(40):
+        line=await reader.readline()
+        if not line or line in (b'\r\n',b'\n'): break
+        if b':' in line:
+            k,v=line.split(b':',1);headers[k.strip().lower()]=v.strip().lower()
+    if code!=200: raise OSError('HTTP {}'.format(code))
+    data=b''
+    if b'content-length' in headers:
+        size=int(headers[b'content-length'])
+        if size<0 or size>6000: raise ValueError('History response too large')
+        data=await reader.readexactly(size)
+    elif b'chunked' in headers.get(b'transfer-encoding',b''):
+        for _ in range(32):
+            line=await reader.readline()
+            size=int(line.split(b';',1)[0].strip(),16)
+            if size==0: break
+            data+=await reader.readexactly(size)
+            await reader.readexactly(2)
+    else:
+        data=await reader.read(6000)
+    return json.loads(data.decode('utf-8'))
 
 
 async def post_history(payload,ctx):
@@ -849,32 +987,7 @@ async def post_history(payload,ctx):
                     HISTORY_HOST,DEVICE_TOKEN,len(body)).encode('utf-8')+body
         writer.write(request)
         await writer.drain()
-        status=await reader.readline()
-        parts=status.split()
-        if len(parts)<2: raise OSError('Invalid HTTP response')
-        code=int(parts[1])
-        headers={}
-        for _ in range(40):
-            line=await reader.readline()
-            if not line or line in (b'\r\n',b'\n'): break
-            if b':' in line:
-                k,v=line.split(b':',1);headers[k.strip().lower()]=v.strip().lower()
-        if code!=200: raise OSError('Worker HTTP {}'.format(code))
-        data=b''
-        if b'content-length' in headers:
-            size=int(headers[b'content-length'])
-            if size<0 or size>6000: raise ValueError('History response too large')
-            data=await reader.readexactly(size)
-        elif b'chunked' in headers.get(b'transfer-encoding',b''):
-            for _ in range(32):
-                line=await reader.readline()
-                size=int(line.split(b';',1)[0].strip(),16)
-                if size==0: break
-                data+=await reader.readexactly(size)
-                await reader.readexactly(2)
-        else:
-            data=await reader.read(6000)
-        result=json.loads(data.decode('utf-8'))
+        result=await read_http_json(reader)
         if result.get('ok') is not True: raise OSError('Worker rejected telemetry')
         if result.get('history',{}).get('error'): raise OSError('History storage failed')
         return result
@@ -885,8 +998,55 @@ async def post_history(payload,ctx):
         except Exception: pass
 
 
+def parse_rain(result):
+    hourly=result['hourly']
+    probs=[number(v,0,100) for v in hourly['precipitation_probability'][:6]]
+    mms=[number(v,0,500) for v in hourly['precipitation'][:6]]
+    # Thieu du chi mot gio cung coi nhu khong co du bao -> tuoi binh thuong.
+    if len(probs)<6 or len(mms)<6 or None in probs or None in mms: raise ValueError('Forecast incomplete')
+    return {'prob':int(max(probs)),'mm':round(sum(mms),1)}
+
+
+async def fetch_rain():
+    # Du lieu cong khai, khong gui thong tin rieng nao nen dung HTTP thuong cho nhe bo nho.
+    host='api.open-meteo.com'
+    reader,writer=await asyncio.open_connection(host,80)
+    try:
+        writer.write(('GET /v1/forecast?latitude={}&longitude={}&timeformat=unixtime&forecast_hours=6'
+                      '&hourly=precipitation_probability,precipitation HTTP/1.1\r\nHost: {}\r\n'
+                      'Accept: application/json\r\nConnection: close\r\n\r\n').format(RAIN_LAT,RAIN_LON,host).encode('utf-8'))
+        await writer.drain()
+        return parse_rain(await read_http_json(reader))
+    finally:
+        try: writer.close()
+        except Exception: pass
+        try: await writer.wait_closed()
+        except Exception: pass
+
+
+async def task_rain():
+    global rain_data, rain_at
+    last_try=None
+    wait=0
+    while not shutdown:
+        rain_expire()
+        tick=time.ticks_ms()
+        pumps_idle=outputs['pump'] is False and outputs['ricePump'] is False
+        if rain_enabled and wifi_connected() and pumps_idle and (last_try is None or time.ticks_diff(tick,last_try)>=wait):
+            try:
+                rain_data=await wait_for_ms(fetch_rain(),12000)
+                rain_at=time.ticks_ms()
+                wait=RAIN_FETCH_MS
+                print('Du bao mua 6 gio toi:',rain_data)
+            except Exception as exc:
+                wait=RAIN_RETRY_MS
+                print('Du bao mua:',exc)
+            last_try=time.ticks_ms()
+        await asleep_ms(1000)
+
+
 async def task_history():
-    global history_server_state,history_ssl_context,history_seq
+    global history_server_state,history_ssl_context,history_seq,history_ca_index
     try:
         history_ssl_context=history_context()
         history_server_state=None
@@ -923,6 +1083,11 @@ async def task_history():
                 history_server_state=False
                 last_send=time.ticks_ms()
                 print('History HTTPS:',exc)
+                # Chung chi khong khop: thu file CA ke tiep (van kiem tra chung chi day du).
+                if len(history_ca_sources())>1:
+                    history_ca_index+=1
+                    try: history_ssl_context=history_context()
+                    except Exception as e2: print('History CA:',e2)
         await asleep_ms(1000)
 
 
@@ -961,6 +1126,7 @@ async def main():
     create_task(task_lcd())
     create_task(task_network())
     create_task(task_history())
+    create_task(task_rain())
     while not shutdown: await asleep_ms(100)
 
 run_loop(main())

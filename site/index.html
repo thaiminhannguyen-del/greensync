@@ -173,7 +173,7 @@
     <div class="gs-weather__subhead"><h4>🔔 Thông báo thời tiết</h4><span id="gsWeatherAlertCount">Chưa có cảnh báo</span></div>
     <div id="gsWeatherAlerts"><p class="gs-weather__muted">Đang kiểm tra dự báo.</p></div>
   </div>
-  <p class="gs-weather__disclaimer">Chỉ cảnh báo và đề xuất. Dự báo thời tiết không tự kích hoạt bơm, quạt hoặc đèn.</p>
+  <p class="gs-weather__disclaimer">Dự báo không tự bật bơm, quạt hoặc đèn; chỉ có thể hoãn tưới tự động khi bật “Hoãn tưới khi sắp mưa”.</p>
 </section>
 </div>
 <div class="gs-split__side">
@@ -383,6 +383,12 @@
 <div class="irrigation-slots" id="irrigationSlots"></div>
 <button class="irrigation-add" id="addIrrigationSlot" type="button">+ Thêm mốc giờ</button>
 <p class="irrigation-hint">Mỗi mốc chạy một lần trong ngày đã chọn. Mốc trùng lúc bơm đang tưới sẽ được bỏ qua; lịch đã qua không tưới bù.</p>
+</div>
+<div class="rain-delay" role="group" aria-labelledby="rainDelayTitle">
+<label class="automation-toggle"><span id="rainDelayTitle">Hoãn tưới khi sắp mưa</span><input id="rainDelayToggle" type="checkbox" disabled/></label>
+<p class="irrigation-hint">Khi dự báo 6 giờ tới có mưa (từ 75% và 3 mm), YOLO UNO hoãn tưới tự động tối đa 6 giờ. Đất quá khô hoặc mất dự báo thì vẫn tưới.</p>
+<p aria-live="polite" class="irrigation-hint" id="rainDelayStatus" role="status">Chưa nhận trạng thái hoãn tưới từ YOLO UNO.</p>
+<button class="irrigation-add" id="rainDelayDemo" type="button" disabled>Thử 5 phút với mưa giả lập</button>
 </div>
 <div class="irrigation-actions">
 <button class="irrigation-save" type="submit">Lưu xuống YOLO UNO</button>
