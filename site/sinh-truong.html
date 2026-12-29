@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(function(){var t;try{t=localStorage.getItem("gs-theme")}catch(e){}document.documentElement.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
+<title>GreenSync | Theo dõi sinh trưởng</title>
+<meta name="description" content="Camera AI đo diện tích lá bắp cải mỗi ngày và vẽ biểu đồ sinh trưởng.">
+<link rel="icon" href="/favicon.ico"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/growth.css">
+<script defer src="/ai-vision.js"></script><script defer src="/growth-core.js"></script><script defer src="/growth.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap"><strong>GreenSync</strong><a id="backLink" href="/bang-dieu-khien">Về bảng điều khiển</a></div></header>
+<main class="wrap">
+<h1 id="title">Theo dõi sinh trưởng</h1>
+<p class="lead" id="verdict" role="status">Đang tải nhật ký…</p>
+
+<section class="tiles" aria-label="Số đo mới nhất">
+  <div><span>Diện tích lá</span><b id="tArea">–</b><small id="tAreaNote"></small></div>
+  <div><span>Tốc độ lớn</span><b id="tRate">–</b><small id="tRateNote"></small></div>
+  <div><span>Tuổi cây</span><b id="tAge">–</b><small id="tAgeNote"></small></div>
+  <div><span>Giai đoạn (AI, tham khảo)</span><b id="tStage">–</b><small id="tStageNote"></small></div>
+</section>
+
+<section class="card">
+  <div class="head"><h2 id="chartTitle">Diện tích lá theo ngày</h2><label id="seriesBox" hidden>Đợt <select id="series"></select></label></div>
+  <div id="chart" class="chart" tabindex="0" role="img" aria-label="Biểu đồ diện tích lá theo ngày"></div>
+  <p class="hint">Mỗi điểm là giá trị giữa của các ảnh trong ngày, đo phần lá nhìn thấy từ camera.</p>
+</section>
+
+<div class="two">
+<section class="card">
+  <h2>Chụp và đo</h2>
+  <div class="frame"><canvas id="view" width="640" height="480"></canvas><p id="empty">Chưa có ảnh. Chọn ảnh hoặc chụp từ camera.</p></div>
+  <p id="measured" class="measured" role="status"></p>
+  <div id="stationBox" hidden>
+    <label>IP camera <input id="ip" inputmode="decimal" placeholder="192.168.1.50"></label>
+    <label>Tự chụp mỗi ngày <select id="auto"><option value="0">Tắt</option><option value="1">1 lần (8 giờ)</option><option value="2">2 lần (8, 15 giờ)</option><option value="4">4 lần (7, 10, 13, 16 giờ)</option></select></label>
+    <div class="row"><button id="shoot" class="primary" type="button">Chụp từ camera</button></div>
+    <p class="hint" id="autoStatus"></p>
+  </div>
+  <p id="webNote" class="hint">Để camera tự chụp mỗi ngày, mở Trạm Camera trên máy tính cùng Wi‑Fi với camera (CHAY_TRAM_CAMERA.bat). Trên trang này bạn có thể gửi ảnh chụp bằng điện thoại.</p>
+  <div class="row"><label class="file">Chọn ảnh có sẵn<input id="file" type="file" accept="image/*"></label><label id="whenBox" hidden>Ngày giờ chụp <input id="when" type="datetime-local"></label></div>
+  <div class="row"><button id="save" class="primary" type="button" disabled>Lưu vào nhật ký</button></div>
+  <label id="keyBox">Mã ghép nối <input id="key" type="password" autocomplete="off" placeholder="Cần khi lưu hoặc đổi cài đặt"></label>
+  <p id="status" class="hint" role="status"></p>
+</section>
+
+<section class="card">
+  <h2>Cài đặt theo dõi</h2>
+  <label>Tên cây <input id="plant" maxlength="60"></label>
+  <label>Ngày trồng <input id="planted" type="date"></label>
+  <fieldset><legend>Khung đo</legend>
+    <p class="hint">Kéo trên ảnh để khoanh đúng cây cần theo dõi, tránh cỏ nhựa và vật màu xanh khác.</p>
+    <div class="row"><button id="drawRoi" type="button">Khoanh khung đo</button><button id="fullRoi" type="button">Dùng cả ảnh</button></div>
+  </fieldset>
+  <fieldset><legend>Tỉ lệ thật (để ra cm²)</legend>
+    <p class="hint">Đặt thước ngang tán lá, chụp ảnh, bấm hai đầu một đoạn đã biết rồi nhập độ dài.</p>
+    <div class="row"><button id="drawScale" type="button">Bấm hai điểm</button><label>Độ dài (cm) <input id="scaleCm" type="number" min="0.5" max="500" step="0.1" value="10"></label></div>
+    <p class="hint" id="scaleStatus"></p>
+  </fieldset>
+  <label>Độ nhạy màu lá <select id="sens"><option value="low">Thấp (bớt nhận nhầm)</option><option value="normal">Vừa</option><option value="high">Cao (lá nhạt hoặc xanh xám)</option></select></label>
+  <label>Mô hình giai đoạn (link Teachable Machine, bỏ trống để tắt) <input id="stageModel" type="url" maxlength="250"></label>
+  <div class="row"><button id="saveConfig" class="primary" type="button">Lưu cài đặt</button><button id="newSeries" type="button">Bắt đầu đợt mới</button></div>
+  <p class="hint">Đổi khung đo, tỉ lệ hoặc độ nhạy sẽ tự mở đợt mới, vì số đo cũ không còn so sánh được. Khi dời camera, bấm Bắt đầu đợt mới.</p>
+</section>
+</div>
+
+<section class="card">
+  <div class="head"><h2>Nhật ký ảnh</h2><div class="row"><button id="play" type="button">Xem tua nhanh</button><button id="csv" type="button">Tải CSV</button></div></div>
+  <figure id="player" hidden><img id="playerImg" alt=""><figcaption id="playerText"></figcaption></figure>
+  <div class="scroll"><table><thead><tr><th>Ảnh</th><th>Thời điểm</th><th>Diện tích lá</th><th>Phủ khung đo</th><th>Bề rộng</th><th>Giai đoạn (AI)</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+</section>
+</main>
+</body></html>

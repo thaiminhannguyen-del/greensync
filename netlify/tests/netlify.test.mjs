@@ -62,3 +62,11 @@ test('trạng thái giám sát lưu giữa các lần gọi; tác vụ định k
   assert.equal((await call('/api/health')).status,200);
   assert.equal((await call('/api/khong-co')).status,404);
 });
+test('nhật ký sinh trưởng lưu trong Netlify Blobs qua /api/growth',async()=>{
+  const g=await(await call('/api/growth')).json();assert.equal(g.ok,true);
+  const body={t:Date.now(),setup:g.config.setup,coverage:12.5,areaCm2:null,spanCm:null,source:'upload',stage:null,image:'/9j/4AAQ'};
+  assert.equal((await call('/api/growth/record',{method:'POST',body})).status,401);
+  const r=await(await call('/api/growth/record',{method:'POST',token:PAIR,body})).json();assert.equal(r.ok,true);
+  assert.equal((await(await call('/api/growth')).json()).records[0].coverage,12.5);
+  assert.equal((await call('/api/growth/image?id='+r.record.id)).headers.get('Content-Type'),'image/jpeg');
+});

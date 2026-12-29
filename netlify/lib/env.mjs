@@ -1,6 +1,7 @@
 // GreenSync trên Netlify: thay các "binding" của Cloudflare bằng Netlify Blobs.
 //  - SUBSCRIPTIONS, DEVICE_STATE (Cloudflare KV)  -> kho Blobs "gs-subscriptions", "gs-device"
 //  - MONITOR_STATE (Durable Object)                -> kho Blobs "gs-monitor"
+//  - Nhật ký sinh trưởng (số đo + ảnh nhỏ)      -> kho Blobs "gs-growth"
 //  - Lịch sử cảm biến (SQLite trong Durable Object) -> kho Blobs "gs-history"
 import {getStore} from '@netlify/blobs';
 import {GreenSyncMonitor} from '../../worker/src/monitor.js';
@@ -70,6 +71,7 @@ export function makeEnv(overrides={},open=store){
     ...vars,SITE_ORIGIN:origins,
     SUBSCRIPTIONS:kvOn(open('gs-subscriptions')),
     DEVICE_STATE:kvOn(open('gs-device')),
+    GROWTH:blobOn(open('gs-growth')),
     ...overrides,
   };
   if(!env.MONITOR_STATE)env.MONITOR_STATE=monitorNamespace(env,open('gs-monitor'),blobOn(open('gs-history')));

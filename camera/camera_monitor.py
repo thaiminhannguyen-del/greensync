@@ -18,8 +18,9 @@ PORT = 8765
 HOST = '127.0.0.1'
 ORIGIN = f'http://{HOST}:{PORT}'
 ALLOWED_NETS = tuple(ipaddress.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16'))
-STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js'}
+STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js'}
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
+GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -93,9 +94,19 @@ class Handler(BaseHTTPRequestHandler):
                 with OPENER.open(req,timeout=5) as stream:jpeg=get_jpeg(stream)
                 return self.respond(200,jpeg,'image/jpeg')
             except Exception:return self.error(502,'Cannot read local camera /stream. Check IP, Wi-Fi, and camera firmware.')
-        if u.path.startswith('/api/monitor/') and not u.query:
-            name=u.path.rsplit('/',1)[-1]
-            if u.path!='/api/monitor/'+name or API.get(name)!=self.command:return self.error(404,'Route not allowed')
+        growth=u.path=='/api/growth' or u.path.startswith('/api/growth/')
+        if growth or (u.path.startswith('/api/monitor/') and not u.query):
+            query='';limit=160_000
+            if growth:
+                name=u.path[len('/api/growth/'):];limit=1_000_000
+                if GROWTH_API.get(name)!=self.command:return self.error(404,'Route not allowed')
+                if name=='image':
+                    if not re.fullmatch(r'id=[0-9a-f-]{36}',u.query):return self.error(400,'Invalid image id')
+                    query='?'+u.query
+                elif u.query:return self.error(404,'Route not allowed')
+            else:
+                name=u.path.rsplit('/',1)[-1]
+                if u.path!='/api/monitor/'+name or API.get(name)!=self.command:return self.error(404,'Route not allowed')
             auth=self.headers.get('Authorization','')
             if self.command=='POST' and (not auth.startswith('Bearer ') or not 19<=len(auth)<=512):return self.error(401,'Pairing code required')
             if auth and not (auth.startswith('Bearer ') and len(auth)<=512):return self.error(401,'Invalid pairing code')
@@ -108,12 +119,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 hdr={'X-GS-Client':self.headers.get('X-GS-Client',''),'Content-Type':'application/json','Accept':'application/json'}
                 if auth:hdr['Authorization']=auth
-                req=urllib.request.Request(self.server.worker+u.path,data=data,method=self.command,headers=hdr)
+                req=urllib.request.Request(self.server.worker+u.path+query,data=data,method=self.command,headers=hdr)
                 try:res=OPENER.open(req,timeout=25)
                 except urllib.error.HTTPError as e:res=e
                 with res:
-                    raw=res.read(160_001)
-                    if len(raw)>160_000:return self.error(502,'Response too large')
+                    raw=res.read(limit+1)
+                    if len(raw)>limit:return self.error(502,'Response too large')
+                    if growth and name=='image' and res.status==200:return self.respond(200,raw,'image/jpeg')
                     return self.respond(res.status,raw)
             except Exception:return self.error(502,'Cannot connect to GreenSync Worker')
         return self.error(404,'Not found')
