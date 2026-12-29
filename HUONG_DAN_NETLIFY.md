@@ -38,7 +38,7 @@ Bắt buộc (nên **dùng lại đúng giá trị cũ** trên Cloudflare để 
 | `APP_ACCESS_TOKEN` | ≥ 16 ký tự |
 | `PUSH_PAIRING_CODE` | ≥ 12 ký tự, mã ghép nối quyền giám sát / lịch sử |
 
-Tuỳ chọn: `ALLOW_REAL_OUTPUTS` (mặc định `false`), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `INGEST_TOKEN` (thông báo đẩy; tạo khoá bằng `node worker/generate-vapid.mjs`), `MAIL_WEBAPP_URL`, `MAIL_SHARED_SECRET` (email), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `WEATHER_LOCATION`, `WEATHER_LAT`, `WEATHER_LON`, `DEVICE_ID` (mặc định `farm-01`).
+Tuỳ chọn: `ALLOW_REAL_OUTPUTS` (mặc định `false`), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `INGEST_TOKEN` (thông báo đẩy; tạo khoá bằng `node worker/generate-vapid.mjs`), `MAIL_WEBAPP_URL`, `MAIL_SHARED_SECRET` (email), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ZALO_BOT_TOKEN` (cảnh báo qua Zalo, xem `HUONG_DAN_ZALO.md`), `WEATHER_LOCATION`, `WEATHER_LAT`, `WEATHER_LON`, `DEVICE_ID` (mặc định `farm-01`).
 
 Không cần đặt `SITE_ORIGIN`: địa chỉ của chính site Netlify được tự cho phép.
 Sau khi thêm biến, bấm **Deploy** lại một lần.
