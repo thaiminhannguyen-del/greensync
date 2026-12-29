@@ -116,6 +116,7 @@
   let gsPending = new Map();
   let gsLightScale = null;
   let gsLastThresholdEdit = 0;
+  let gsRain = null;
   let gsStatusOutputs = {light:null,pump:null,fan:null,ricePump:null};
   const gsReady = () => Boolean(mqttConnected && mqttSubscribed && gsBoot && gsLastProof && Date.now()-gsLastProof < 15000 && gsLastSnapshot && Date.now()-gsLastSnapshot < 15000);
   function gsReset() {
@@ -123,6 +124,7 @@
     gsBoot = ''; gsLastProof = 0; gsLastSnapshot = 0; gsPending.clear(); gsLightScale=null;
     gsStatusOutputs = {light:null,pump:null,fan:null,ricePump:null};
     state.controls.doorOpen = null; state.controls.doorSyncFan = false;
+    gsRain = null; renderRainDelay();
     cameraResult = Vision.normalize({status:"no_data"});
     renderCamera();
     state.controls.autoLight = state.controls.autoPump = state.controls.autoFan = false;
@@ -441,6 +443,9 @@
       'ricePumpControlStatus',
       'fanControlStatus',
       'doorSyncToggle',
+      'rainDelayToggle',
+      'rainDelayDemo',
+      'rainDelayStatus',
       'doorOpenButton',
       'doorCloseButton',
       'doorStatus',
@@ -519,6 +524,8 @@
       setAutomationFlag('autoFan', event.target.checked);
     });
     elements.doorSyncToggle?.addEventListener('change', (event) => setDoorSync(event.target.checked));
+    elements.rainDelayToggle?.addEventListener('change', (event) => { if (!publishChannel('rainDelay', event.target.checked ? '1' : '0')) renderRainDelay(); });
+    elements.rainDelayDemo?.addEventListener('click', () => publishChannel('rainDelay', '2'));
     elements.doorOpenButton?.addEventListener('click', () => setDoorManual(90));
     elements.doorCloseButton?.addEventListener('click', () => setDoorManual(0));
 
@@ -757,6 +764,7 @@
     }
     state.controls.doorOpen = typeof status.door_open === 'boolean' ? status.door_open : null;
     state.controls.doorSyncFan = status.door_sync_fan === true;
+    updateRainDelay(status.rain);
     if(!status.manual_mode){state.controls.autoLight=state.controls.autoPump=state.controls.autoFan=false;}
     handleIrrigationStatus(message);
     updateCameraResult(status.camera);
@@ -1122,6 +1130,35 @@
     if(!gsReady()) { renderDoorControls(); return; }
     if(publishChannel('doorSync',enabled?'1':'0')) addAlertThrottled('door-sync-'+enabled,'Cửa nhà kính',enabled?'Đã bật đồng bộ cửa với quạt.':'Đã tắt đồng bộ cửa; có thể điều khiển thủ công.','info','fa-door-open',5000);
     else renderDoorControls();
+  }
+
+  function updateRainDelay(rain) {
+    const wasHolding = gsRain?.hold === true;
+    gsRain = rain && typeof rain.enabled === 'boolean' ? rain : null;
+    if (gsRain?.hold && !wasHolding) addAlertThrottled('rain-hold', 'Hoãn tưới', rainReason(), 'info', 'fa-cloud-rain', 600_000);
+    renderRainDelay();
+  }
+
+  function rainReason() {
+    return gsRain.demo ? 'Đang hoãn tưới vì mưa giả lập (chế độ thử).'
+      : `Đang hoãn tưới vì sắp mưa: ${gsRain.prob}%, khoảng ${gsRain.mm} mm trong 6 giờ tới.`;
+  }
+
+  function renderRainDelay() {
+    const ready = gsReady() && gsRain !== null;
+    setChecked('rainDelayToggle', gsRain?.enabled === true);
+    if (elements.rainDelayToggle) elements.rainDelayToggle.disabled = !ready;
+    if (elements.rainDelayDemo) elements.rainDelayDemo.disabled = !ready || !gsRain.enabled || gsRain.demo === true;
+    let text = 'Chưa nhận trạng thái hoãn tưới từ YOLO UNO.';
+    if (gsReady() && !gsRain) text = 'Chương trình trên YOLO UNO chưa có chức năng này. Cần nạp bản mới.';
+    else if (ready) {
+      if (!gsRain.enabled) text = 'Đang tắt. YOLO UNO tưới theo độ ẩm hoặc lịch, không xét dự báo.';
+      else if (gsRain.hold) text = `${rainReason()} Hoãn thêm tối đa ${gsRain.left_min} phút.`;
+      else if (gsRain.demo) text = 'Mưa giả lập đang bật. YOLO UNO sẽ hoãn khi đến lúc cần tưới ở chế độ tự động.';
+      else if (typeof gsRain.prob !== 'number') text = 'Chưa có dự báo. YOLO UNO vẫn tưới bình thường.';
+      else text = `Không hoãn. Dự báo 6 giờ tới: ${gsRain.prob}%, khoảng ${gsRain.mm} mm.`;
+    }
+    setText('rainDelayStatus', text);
   }
 
   function setDoorManual(angle) {

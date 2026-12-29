@@ -101,3 +101,12 @@ chuyển sang mã nguồn GreenSync mới. Đừng bật `ALLOW_REAL_OUTPUTS=tru
 Bảng dự báo thời tiết ngoài trời, cảnh báo Web Push định kỳ và dòng Tình trạng đất gộp lại được bổ sung theo yêu cầu. Tính năng không sửa firmware và không tự điều khiển tải thật.
 
 **Xem hướng dẫn riêng:** `docs/WEATHER_DEPLOY.md` và `docs/WEATHER_TEST_REPORT.md`.
+
+## Hoãn tưới theo dự báo mưa (29/12/2026)
+
+`firmware/GreenSync_OhStem_Final.py` tự lấy dự báo 6 giờ tới từ Open-Meteo mỗi 30 phút (HTTP, không cần tài khoản hay website).
+
+- Hoãn tưới tự động khi xác suất mưa từ 75% và tổng lượng mưa từ 3 mm, tối đa 6 giờ. Mốc lịch bị hoãn được tưới bù một lần.
+- Vẫn tưới ngay khi đất thấp hơn ngưỡng khô 10%, khi mất dự báo hoặc dự báo cũ quá 2 giờ. Bơm thủ công không bị ảnh hưởng.
+- Kênh `V25`: `0` tắt, `1` bật, `2` thử 5 phút với mưa giả lập. Trạng thái nằm trong trường `rain` của `V19`.
+- Chỉnh ngưỡng ở các hằng số `RAIN_*` đầu file. Kiểm thử: `python3 -m unittest tests.test_rain_delay`.

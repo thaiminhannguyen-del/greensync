@@ -34,6 +34,20 @@ SOIL_PRINT_RAW = True
 # rut ra / dut day). Tu chay lai khi do am dat len tren nguong hoac khoi dong lai.
 SOIL_MAX_DRY_RUNS = 3
 SOIL_MIN_RISE = 3
+# ---- HOAN TUOI THEO DU BAO MUA (Open-Meteo, khong can tai khoan hay ma khoa) ----
+# Mach tu lay du bao 6 gio toi. Neu sap mua thi hoan tuoi TU DONG toi da 6 gio.
+# Dat qua kho (thap hon nguong dat kho RAIN_SOIL_MARGIN %) hoac mat du bao -> van tuoi nhu thuong.
+# Nguong mua giong thong bao "Du bao mua trong 6 gio" tren website.
+RAIN_LAT = '9.1764'
+RAIN_LON = '105.1524'
+RAIN_MIN_PROB = 75        # xac suat mua cao nhat trong 6 gio toi (%)
+RAIN_MIN_MM = 3           # tong luong mua du bao trong 6 gio toi (mm)
+RAIN_SOIL_MARGIN = 10
+RAIN_HOLD_MS = 6*3600*1000
+RAIN_FETCH_MS = 30*60*1000
+RAIN_RETRY_MS = 5*60*1000
+RAIN_STALE_MS = 2*3600*1000
+RAIN_DEMO_MS = 5*60*1000  # nut "Thu voi mua gia lap" tren web
 # Optional existing UART only. Off by default: full four-class recognition is on the camera station.
 # Use 'vision_a1_a2' ONLY if the previous AI Vision extension and wiring A1/A2 are already present.
 CAMERA_MODE = 'off'
@@ -82,7 +96,7 @@ COMMANDS = {'V5':'light', 'V6':'pump', 'V7':'fan', 'V8':'mode',
             'V12':'lightOn', 'V13':'lightOff', 'V14':'soilDry',
             'V15':'pumpDuration', 'V16':'fanOn', 'V17':'fanOff',
             'V18':'irrigation', 'V20':'clock', 'V21':'ricePump',
-            'V22':'doorSync', 'V23':'door'}
+            'V22':'doorSync', 'V23':'door', 'V25':'rainDelay'}
 SENSOR_TOPICS = [('soilOne','V1'), ('temperature','V2'), ('humidity','V3'),
                  ('lightLux','V4'), ('co2Ppm','V9'), ('light','V11')]
 DEFAULT_THRESHOLDS = {'lightOn': 3, 'lightOff': 5, 'soilDry': 40,
@@ -108,6 +122,13 @@ pump_deadline = None
 pump_source = None
 error_text = ''
 door_sync_fan = False
+rain_enabled = True
+rain_data = None          # {'prob':%, 'mm':mm} cua 6 gio toi
+rain_at = None            # luc lay du bao (ticks)
+rain_demo_at = None       # luc bat dau mua gia lap (ticks)
+rain_hold_start = None
+rain_hold_done = False    # da hoan du 6 gio, khong hoan them
+rain_pending = None       # so giay cua moc lich dang hoan
 door_open = False
 door_error = False
 sensor_errors = {}
@@ -204,7 +225,7 @@ def save_settings():
         with open(PATH+'.tmp', 'w') as f:
             json.dump({'thresholds':thresholds, 'irrigation':irrigation,
                        'manual_mode':manual_mode, 'last_slots':last_slots,
-                       'door_sync_fan':door_sync_fan}, f)
+                       'door_sync_fan':door_sync_fan,'rain_enabled':rain_enabled}, f)
         try: os.remove(PATH+'.bak')
         except OSError: pass
         try: os.rename(PATH, PATH+'.bak')
@@ -217,7 +238,7 @@ def save_settings():
 
 
 def load_settings():
-    global irrigation, manual_mode, last_slots, door_sync_fan
+    global irrigation, manual_mode, last_slots, door_sync_fan, rain_enabled
     for file in (PATH, PATH+'.bak'):
         try:
             with open(file, 'r') as f: data = json.load(f)
@@ -231,6 +252,7 @@ def load_settings():
                 manual_mode = data.get('manual_mode') is not False
             last_slots = [x for x in data.get('last_slots',[]) if isinstance(x,str)][-32:]
             door_sync_fan = data.get('door_sync_fan') is True
+            rain_enabled = data.get('rain_enabled') is not False
             return
         except Exception as exc:
             print('LOAD', file, exc)
@@ -428,9 +450,61 @@ def soil_auto_water(soil):
     if start_pump(thresholds['pumpDuration'], 'moisture'): soil_auto_runs += 1
 
 
+def rain_expire():
+    # Bo du lieu qua han. Goi thuong xuyen de ticks_diff khong bi tran vong.
+    global rain_data, rain_demo_at
+    now = time.ticks_ms()
+    if rain_data is not None and time.ticks_diff(now, rain_at) > RAIN_STALE_MS: rain_data = None
+    if rain_demo_at is not None and time.ticks_diff(now, rain_demo_at) > RAIN_DEMO_MS: rain_demo_at = None
+
+
+def rain_expected():
+    rain_expire()
+    if not rain_enabled: return False
+    if rain_demo_at is not None: return True
+    return rain_data is not None and rain_data['prob'] >= RAIN_MIN_PROB and rain_data['mm'] >= RAIN_MIN_MM
+
+
+def rain_reset():
+    global rain_hold_start, rain_hold_done, rain_pending
+    rain_hold_start, rain_hold_done, rain_pending = None, False, None
+
+
+def rain_hold(soil):
+    # True = dang can tuoi nhung nen cho mua. Moi truong hop khong chac chan deu tra ve False (tuoi).
+    global rain_hold_start, rain_hold_done
+    if not rain_expected():
+        rain_hold_start, rain_hold_done = None, False
+        return False
+    if rain_hold_done: return False
+    if soil is None or soil <= thresholds['soilDry'] - RAIN_SOIL_MARGIN:
+        rain_hold_start = None
+        return False
+    now = time.ticks_ms()
+    if rain_hold_start is None:
+        rain_hold_start = now
+        print('HOAN TUOI: sap mua', 'gia lap' if rain_demo_at is not None else rain_data)
+    if time.ticks_diff(now, rain_hold_start) >= RAIN_HOLD_MS:
+        rain_hold_start, rain_hold_done = None, True
+        print('HOAN TUOI: da du 6 gio, tuoi binh thuong')
+        return False
+    return True
+
+
+def rain_snapshot():
+    data = rain_data or {}
+    left = None
+    if rain_hold_start is not None:
+        left = max(0, RAIN_HOLD_MS - time.ticks_diff(time.ticks_ms(), rain_hold_start))//60000
+    return {'enabled':rain_enabled,'prob':data.get('prob'),'mm':data.get('mm'),
+            'hold':rain_hold_start is not None,'left_min':left,'demo':rain_demo_at is not None}
+
+
 def apply_automatic():
-    global last_slots, error_text
-    if manual_mode: return
+    global last_slots, error_text, rain_pending
+    if manual_mode:
+        rain_reset()
+        return
     # A stale or absent reading turns its dependent load off.
     fresh = last_sample is not None and time.ticks_diff(time.ticks_ms(),last_sample) <= 12000
     light = sensors['light'] if fresh else None
@@ -451,8 +525,14 @@ def apply_automatic():
         if soil is not None and soil > thresholds['soilDry']:
             soil_auto_reset()
         if (day_ok or (local is None and len(irrigation['days']) == 7)) and soil is not None and soil <= thresholds['soilDry']:
-            soil_auto_water(soil)
+            if outputs['pump'] is False and not rain_hold(soil): soil_auto_water(soil)
+        else: rain_reset()
         return
+    soil = sensors['soilOne'] if fresh else None
+    if rain_pending is not None and outputs['pump'] is False:
+        # Moc lich dang hoan: tuoi bu khi het mua / du 6 gio / dat qua kho; bo qua neu dat da du am.
+        if soil is not None and soil >= thresholds['soilDry']+12: rain_reset()
+        elif not rain_hold(soil) and start_pump(rain_pending, 'schedule'): rain_reset()
     if not day_ok or local is None or outputs['pump'] is not False: return
     hhmm = '%02d:%02d' % (local[3], local[4])
     date_key = '%04d-%02d-%02d' % (local[0],local[1],local[2])
@@ -467,7 +547,10 @@ def apply_automatic():
             last_slots = previous
             error_text = 'Schedule save failed; pump not started'
             return
-        start_pump(slot['seconds'], 'schedule')
+        if rain_pending is None: rain_hold_seconds = slot['seconds']
+        else: rain_hold_seconds = max(rain_pending, slot['seconds'])
+        if rain_hold(soil): rain_pending = rain_hold_seconds
+        elif start_pump(slot['seconds'], 'schedule'): rain_reset()
         return
 
 
@@ -476,7 +559,7 @@ def as_text(value):
 
 
 def apply_command(channel, payload):
-    global manual_mode, irrigation, error_text, thresholds, door_sync_fan
+    global manual_mode, irrigation, error_text, thresholds, door_sync_fan, rain_enabled, rain_demo_at
     key = COMMANDS.get(channel)
     error_text = ''
     if key in RELAY_MAP:
@@ -522,6 +605,7 @@ def apply_command(channel, payload):
         if candidate != previous:
             stop_pump(True)
             irrigation = candidate
+            rain_reset()
             if not save_settings():
                 irrigation = previous
                 error_text = 'Irrigation save failed'
@@ -543,6 +627,18 @@ def apply_command(channel, payload):
             error_text='Door manual save failed'
             return
         if not set_door(payload=='90',True): error_text='Servo D12 error'
+    elif key == 'rainDelay':
+        # 0 = tat, 1 = bat, 2 = thu 5 phut voi mua gia lap (khong luu).
+        if payload not in ('0','1','2'): error_text='Invalid rain delay'; return
+        if payload == '2':
+            rain_demo_at = time.ticks_ms()
+            return
+        previous=rain_enabled
+        rain_enabled=payload=='1'
+        rain_demo_at=None
+        if rain_enabled!=previous and not save_settings():
+            rain_enabled=previous
+            error_text='Rain delay save failed'
     elif key == 'clock':
         if not set_clock(payload): error_text = 'Invalid UTC time'
 
@@ -651,6 +747,8 @@ async def task_lcd():
             if servo_D12 is not None:
                 state='DANG CHAY' if door_moving() else ('MO %d do' % DOOR_OPEN_ANGLE if door_open else 'DONG %d do' % DOOR_CLOSED_ANGLE)
                 pages.append(('CUA (SERVO D12):',state))
+            if rain_hold_start is not None: pages.append(('HOAN TUOI:','Mua gia lap' if rain_demo_at is not None else 'Sap co mua'))
+            if rain_enabled: pages.append(('MUA 6 GIO TOI:','Chua co du bao' if rain_data is None else '%d%% %smm' % (rain_data['prob'],rain_data['mm'])))
             pages+=lcd_errors()
             page%=len(pages)
             a,b=pages[page]
@@ -743,7 +841,7 @@ def snapshot():
             'sensors':sensors if fresh else {k:None for k,_ in SENSOR_TOPICS},
             'door_open':door_open,'door_moving':door_moving(),'door_sync_fan':door_sync_fan,'door_error':door_error,
             'wifi_online':wifi_connected(),'mqtt_online':mqtt_online,'history_server_ok':history_server_state is True,
-            'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'camera':camera_snapshot()}
+            'light_full_scale_lux':LUX_FULL_SCALE,'error':error_text,'rain':rain_snapshot(),'camera':camera_snapshot()}
 
 
 async def task_network():
@@ -850,6 +948,35 @@ async def wait_for_ms(awaitable,ms):
     return await awaitable
 
 
+async def read_http_json(reader):
+    status=await reader.readline()
+    parts=status.split()
+    if len(parts)<2: raise OSError('Invalid HTTP response')
+    code=int(parts[1])
+    headers={}
+    for _ in range(40):
+        line=await reader.readline()
+        if not line or line in (b'\r\n',b'\n'): break
+        if b':' in line:
+            k,v=line.split(b':',1);headers[k.strip().lower()]=v.strip().lower()
+    if code!=200: raise OSError('HTTP {}'.format(code))
+    data=b''
+    if b'content-length' in headers:
+        size=int(headers[b'content-length'])
+        if size<0 or size>6000: raise ValueError('History response too large')
+        data=await reader.readexactly(size)
+    elif b'chunked' in headers.get(b'transfer-encoding',b''):
+        for _ in range(32):
+            line=await reader.readline()
+            size=int(line.split(b';',1)[0].strip(),16)
+            if size==0: break
+            data+=await reader.readexactly(size)
+            await reader.readexactly(2)
+    else:
+        data=await reader.read(6000)
+    return json.loads(data.decode('utf-8'))
+
+
 async def post_history(payload,ctx):
     reader,writer=await asyncio.open_connection(HISTORY_HOST,443,ssl=ctx)
     try:
@@ -860,32 +987,7 @@ async def post_history(payload,ctx):
                     HISTORY_HOST,DEVICE_TOKEN,len(body)).encode('utf-8')+body
         writer.write(request)
         await writer.drain()
-        status=await reader.readline()
-        parts=status.split()
-        if len(parts)<2: raise OSError('Invalid HTTP response')
-        code=int(parts[1])
-        headers={}
-        for _ in range(40):
-            line=await reader.readline()
-            if not line or line in (b'\r\n',b'\n'): break
-            if b':' in line:
-                k,v=line.split(b':',1);headers[k.strip().lower()]=v.strip().lower()
-        if code!=200: raise OSError('Worker HTTP {}'.format(code))
-        data=b''
-        if b'content-length' in headers:
-            size=int(headers[b'content-length'])
-            if size<0 or size>6000: raise ValueError('History response too large')
-            data=await reader.readexactly(size)
-        elif b'chunked' in headers.get(b'transfer-encoding',b''):
-            for _ in range(32):
-                line=await reader.readline()
-                size=int(line.split(b';',1)[0].strip(),16)
-                if size==0: break
-                data+=await reader.readexactly(size)
-                await reader.readexactly(2)
-        else:
-            data=await reader.read(6000)
-        result=json.loads(data.decode('utf-8'))
+        result=await read_http_json(reader)
         if result.get('ok') is not True: raise OSError('Worker rejected telemetry')
         if result.get('history',{}).get('error'): raise OSError('History storage failed')
         return result
@@ -894,6 +996,53 @@ async def post_history(payload,ctx):
         except Exception: pass
         try: await writer.wait_closed()
         except Exception: pass
+
+
+def parse_rain(result):
+    hourly=result['hourly']
+    probs=[number(v,0,100) for v in hourly['precipitation_probability'][:6]]
+    mms=[number(v,0,500) for v in hourly['precipitation'][:6]]
+    # Thieu du chi mot gio cung coi nhu khong co du bao -> tuoi binh thuong.
+    if len(probs)<6 or len(mms)<6 or None in probs or None in mms: raise ValueError('Forecast incomplete')
+    return {'prob':int(max(probs)),'mm':round(sum(mms),1)}
+
+
+async def fetch_rain():
+    # Du lieu cong khai, khong gui thong tin rieng nao nen dung HTTP thuong cho nhe bo nho.
+    host='api.open-meteo.com'
+    reader,writer=await asyncio.open_connection(host,80)
+    try:
+        writer.write(('GET /v1/forecast?latitude={}&longitude={}&timeformat=unixtime&forecast_hours=6'
+                      '&hourly=precipitation_probability,precipitation HTTP/1.1\r\nHost: {}\r\n'
+                      'Accept: application/json\r\nConnection: close\r\n\r\n').format(RAIN_LAT,RAIN_LON,host).encode('utf-8'))
+        await writer.drain()
+        return parse_rain(await read_http_json(reader))
+    finally:
+        try: writer.close()
+        except Exception: pass
+        try: await writer.wait_closed()
+        except Exception: pass
+
+
+async def task_rain():
+    global rain_data, rain_at
+    last_try=None
+    wait=0
+    while not shutdown:
+        rain_expire()
+        tick=time.ticks_ms()
+        pumps_idle=outputs['pump'] is False and outputs['ricePump'] is False
+        if rain_enabled and wifi_connected() and pumps_idle and (last_try is None or time.ticks_diff(tick,last_try)>=wait):
+            try:
+                rain_data=await wait_for_ms(fetch_rain(),12000)
+                rain_at=time.ticks_ms()
+                wait=RAIN_FETCH_MS
+                print('Du bao mua 6 gio toi:',rain_data)
+            except Exception as exc:
+                wait=RAIN_RETRY_MS
+                print('Du bao mua:',exc)
+            last_try=time.ticks_ms()
+        await asleep_ms(1000)
 
 
 async def task_history():
@@ -977,6 +1126,7 @@ async def main():
     create_task(task_lcd())
     create_task(task_network())
     create_task(task_history())
+    create_task(task_rain())
     while not shutdown: await asleep_ms(100)
 
 run_loop(main())
