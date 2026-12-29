@@ -37,7 +37,7 @@ export function collectEvents(s,now,kind){
   };
   if(kind==='vision'){
     const v=s.vision;if(!v||v.confidence<=90)return out;
-    for(const k of s.model.alerts){const name=displayName(s.model,k);condition('ai:'+JSON.stringify(k),v.label===k,true,'Phát hiện '+name,`Camera AI nhận diện ${name} (${v.confidence.toFixed(1)}%). Hãy kiểm tra cây và mở điều khiển máy bơm thuốc nếu cần.`,{level:'info',webOnly:true,action:'relay1'});}
+    for(const k of s.model.alerts){const name=displayName(s.model,k);condition('ai:'+JSON.stringify(k),v.label===k,true,'Phát hiện '+name,`Camera AI nhận diện ${name} (${v.confidence.toFixed(1)}%). Hãy kiểm tra cây và mở điều khiển máy bơm thuốc nếu cần.`,{level:'warning',action:'relay1'});}
   }
   if(kind==='sensor'){
     const {sensors:a,thresholds:b}=s.sensor;
