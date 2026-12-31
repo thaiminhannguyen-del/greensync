@@ -3,6 +3,7 @@ import {zaloProblem} from './zalo.js';
 import {handleMonitor,handleHistory,handleTelegramWebhook,handleZaloWebhook,monitorTick,monitorWeather,GreenSyncMonitor} from './monitor.js';
 export {GreenSyncMonitor};
 import { handleBridge } from './bridge.js';
+import {handleGrowth} from './growth.js';
 import {getWeather,refreshWeatherScheduled} from './weather.js';
  /* GreenSync backend (Web Push, monitor, bridge, history). Runs on Netlify Functions via netlify/functions/api.mjs.
  * All secrets are Netlify environment variables, NEVER embedded into site files.
@@ -119,6 +120,11 @@ export default {
     if(path==='/api/zalo/webhook')return handleZaloWebhook(request,env,ctx);
     if(path==='/api/history'||path==='/api/history/export'||path==='/api/history/summary'){
       const response=await handleHistory(request,env);const headers=new Headers(response.headers);Object.entries(cors).forEach(([k,v])=>headers.set(k,v));return new Response(response.body,{status:response.status,headers});
+    }
+    if(path==='/api/growth'||path.startsWith('/api/growth/')) {
+      const response=await handleGrowth(request,env);
+      const headers=new Headers(response.headers);Object.entries(cors).forEach(([k,v])=>headers.set(k,v));
+      return new Response(response.body,{status:response.status,headers});
     }
     if(path.startsWith('/api/monitor/')) {
       const response=await handleMonitor(request,env,sendAll,ctx);

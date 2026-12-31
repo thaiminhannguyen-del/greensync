@@ -27,6 +27,11 @@
   to = "/gioi-thieu.html"
   status = 200
 
+[[redirects]]
+  from = "/sinh-truong"
+  to = "/sinh-truong.html"
+  status = 200
+
 [[headers]]
   for = "/service-worker.js"
   [headers.values]
