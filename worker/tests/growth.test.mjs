@@ -35,23 +35,31 @@ test('lịch tự chụp: đúng khung giờ, không chụp trùng',()=>{
 });
 function setup(){const m=new Map(),env={PUSH_PAIRING_CODE:PAIR,GROWTH:{get:async k=>structuredClone(m.get(k)??null),set:async(k,v)=>{m.set(k,structuredClone(v));},del:async k=>{m.delete(k);}}};
   const call=async(path,data,token=PAIR)=>{const r=await handleGrowth(new Request('https://x.netlify.app/api/growth'+path,data===undefined?{}:{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(data)}),env);return {status:r.status,type:r.headers.get('Content-Type'),body:r.headers.get('Content-Type').startsWith('image')?Buffer.from(await r.arrayBuffer()):await r.json()};};return {m,call};}
-const conf={plant:'Cải xanh',plantedOn:'2026-12-01',roi:[0,0,1,1],cmWidth:40,sens:'normal',stageModel:null};
-const rec=(setup=0,o={})=>({t:Date.now(),setup,coverage:8.3,areaCm2:100,spanCm:10,source:'camera',stage:null,image:'/9j/4AAQ',...o});
+const conf={crop:'cai-xanh',plantedOn:'2026-12-01',roi:[0,0,1,1],cmWidth:40,sens:'normal',stageModel:null};
+const rec=(setup=0,o={})=>({crop:'cai-xanh',t:Date.now(),setup,coverage:8.3,areaCm2:100,spanCm:10,source:'camera',stage:null,image:'/9j/4AAQ',...o});
 test('máy chủ: xem công khai, ghi cần mã, lưu ảnh, xóa',async()=>{
-  const {m,call}=setup();let r=await call('');assert.equal(r.status,200);assert.deepEqual(r.body.records,[]);assert.match(r.body.config.stageModel,/QaF13FUWm/);
+  const {m,call}=setup();let r=await call('?crop=cai-xanh');assert.equal(r.status,200);assert.deepEqual(r.body.records,[]);assert.match(r.body.config.stageModel,/QaF13FUWm/);
   assert.equal((await call('/config',conf,'wrong-code-1234567890')).status,401);assert.equal((await call('/record',rec(),'wrong-code-1234567890')).status,401);
   r=await call('/config',conf);assert.equal(r.status,200);assert.equal(r.body.config.setup,0);
   r=await call('/record',rec());assert.equal(r.status,201);const id=r.body.record.id;
   const im=await call('/image?id='+id);assert.equal(im.type,'image/jpeg');assert.equal(im.body[0],255);
-  assert.equal((await call('/image?id=../config')).status,400);assert.equal((await call('/delete',{id:'nope'})).status,404);
-  assert.equal((await call('/delete',{id})).status,200);assert.equal((await call('/image?id='+id)).status,404);assert.deepEqual([...m.keys()].sort(),['config','records']);
+  assert.equal((await call('/image?id=../config')).status,400);assert.equal((await call('/delete',{crop:'cai-xanh',id:'nope'})).status,404);
+  assert.equal((await call('/delete',{crop:'cai-xanh',id})).status,200);assert.equal((await call('/image?id='+id)).status,404);assert.deepEqual([...m.keys()].sort(),['cai-xanh/config','cai-xanh/records']);
 });
 test('máy chủ: đổi khung đo mở đợt mới, từ chối số đo của đợt cũ và dữ liệu sai',async()=>{
   const {call}=setup();await call('/config',conf);await call('/record',rec());
-  assert.equal((await call('/config',{...conf,plant:'Cải ngọt'})).body.config.setup,0);
+  assert.equal((await call('/config',{...conf,plantedOn:'2026-12-02'})).body.config.setup,0);
   assert.equal((await call('/config',{...conf,roi:[.1,.1,.5,.5]})).body.config.setup,1);
   assert.equal((await call('/record',rec(0))).status,409);assert.equal((await call('/record',rec(1))).status,201);
   assert.equal((await call('/config',{...conf,roi:[.1,.1,.5,.5],newSeries:true})).body.config.setup,2);
   for(const bad of [{roi:[.8,0,.5,1]},{cmWidth:-1},{sens:'__proto__'},{plantedOn:'2026-02-31'},{stageModel:'https://evil.example/'}])assert.equal((await call('/config',{...conf,...bad})).status,400,JSON.stringify(bad));
   for(const bad of [{t:Date.now()+DAY},{coverage:0},{image:'<svg>'},{image:'/9j/'+'A'.repeat(MAX_IMAGE)},{source:'fake'},{stage:{label:'x',confidence:200}}])assert.equal((await call('/record',rec(2,bad))).status,400,JSON.stringify(Object.keys(bad)));
+});
+test('máy chủ: cải xanh và bắp cải có cài đặt và nhật ký riêng',async()=>{
+  const {call}=setup();await call('/config',conf);await call('/record',rec());await call('/config',{...conf,crop:'bap-cai',cmWidth:55});
+  const a=(await call('?crop=cai-xanh')).body,b=(await call('?crop=bap-cai')).body;
+  assert.equal(a.records.length,1);assert.equal(a.config.cmWidth,40);assert.equal(b.records.length,0);assert.equal(b.config.cmWidth,55);
+  assert.equal((await call('/delete',{crop:'bap-cai',id:a.records[0].id})).status,404);
+  for(const crop of [undefined,'xa-lach','__proto__'])assert.equal((await call('/record',rec(0,{crop}))).status,400);
+  assert.equal((await call('')).status,400);
 });

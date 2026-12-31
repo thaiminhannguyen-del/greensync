@@ -4,7 +4,8 @@ const G=window.GSGrowth,V=window.GreenSyncVision,$=id=>document.getElementById(i
 const station=location.hostname==='127.0.0.1'&&location.port==='8765',KEY='greensync.monitor.session.v1';
 const STAGES={nay_mam:'Nảy mầm',cay_con:'Cây con',truong_thanh:'Trưởng thành',thu_hoach:'Thu hoạch'};
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
-let config={...G.DEFAULT_CONFIG},draft=null,records=[],series=0,shot=null,busy=false,mode=null,drag=null,marks=[],playing=null,retryAt=0;
+const CROPS=Object.keys(G.CROPS),AUTO='greensync.growth.auto.',logs={};// logs[loại cây]={config,records}
+let crop=CROPS[0],config={...G.DEFAULT_CONFIG},draft=null,records=[],series=0,shot=null,busy=false,mode=null,drag=null,marks=[],playing=null;const retryAt={};
 const text=(id,v)=>{$(id).textContent=v;};
 const vn=(v,d=1)=>v.toLocaleString('vi-VN',{maximumFractionDigits:d});
 const stageName=s=>s?STAGES[s.label.toLowerCase()]||s.label:null;
@@ -14,7 +15,7 @@ const imageUrl=r=>'/api/growth/image?id='+r.id;
 function needKey(){if($('key').value.trim().length<12){$('key').focus();throw Error('Nhập mã ghép nối (ít nhất 12 ký tự) rồi thử lại.');}}
 async function api(path,data){
   const key=$('key').value.trim();if(data!==undefined)needKey();
-  const res=await fetch('/api/growth'+(path?'/'+path:''),{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(30000)});
+  const res=await fetch('/api/growth'+(path[0]==='?'?path:'/'+path),{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(30000)});
   let out;try{out=await res.json();}catch{throw Error('Máy chủ chưa có chức năng này. Cần cập nhật website.');}
   if(!res.ok||!out.ok)throw Error(out.error||'HTTP '+res.status);
   if(data!==undefined)try{sessionStorage.setItem(KEY,key);}catch{}
@@ -33,7 +34,7 @@ function draw(){
   if(marks.length===2){ctx.beginPath();ctx.moveTo(marks[0][0]*w,marks[0][1]*h);ctx.lineTo(marks[1][0]*w,marks[1][1]*h);ctx.stroke();}
   $('empty').hidden=true;const bad=G.problem(m);
   text('measured',bad||`Lá phủ ${vn(m.coverage)}% khung đo`+(m.areaCm2!==null?`, khoảng ${vn(m.areaCm2,0)} cm², rộng ${vn(m.spanCm)} cm`:'')+'. Phần tô hồng là lá máy nhận ra.');
-  $('save').disabled=!!bad||busy;
+  $('save').disabled=!!bad||busy||shot.saved===crop;
 }
 function show(bitmap,info){shot={...pixels(bitmap),...info};bitmap.close?.();draw();}
 function point(e){const b=canvas.getBoundingClientRect(),c=v=>Math.min(1,Math.max(0,v));return [c((e.clientX-b.left)/b.width),c((e.clientY-b.top)/b.height)];}
@@ -49,59 +50,69 @@ function applyScale(){const cm=Number($('scaleCm').value),w=canvas.width,h=canva
   draft.cmWidth=Math.round(width*100)/100;scaleText();text('status','Đã tính tỉ lệ. Bấm Lưu cài đặt để dùng.');}
 function scaleText(){text('scaleStatus',draft.cmWidth?`Cả chiều ngang ảnh tương ứng ${vn(draft.cmWidth)} cm.`:'Chưa đặt tỉ lệ, tạm tính theo % khung đo.');}
 /* ---------- Mô hình giai đoạn (tùy chọn, chỉ tham khảo) ---------- */
-let stage=null;
+const stages=new Map();
 function script(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('Không tải được thư viện AI.'));document.head.append(s);});}
-function loadStage(){
-  const url=config.stageModel;if(!url)return Promise.resolve(null);
-  if(stage?.url!==url){stage={url,ready:(async()=>{if(!window.tf)await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+function loadStage(url){
+  if(!url)return Promise.resolve(null);
+  if(!stages.has(url)){const ready=(async()=>{if(!window.tf)await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
     // Teachable Machine chuyển hướng tệp mô hình sang Google Cloud Storage; đọc thẳng ở đó.
     const base='https://storage.googleapis.com/tm-model/'+url.split('/models/')[1];
-    const meta=await (await fetch(base+'metadata.json')).json(),model=await tf.loadLayersModel(base+'model.json');return {labels:meta.labels,model};})()};
-    const mine=stage;mine.ready.catch(()=>{if(stage===mine)stage=null;});}
-  return stage.ready;
+    const meta=await (await fetch(base+'metadata.json')).json(),model=await tf.loadLayersModel(base+'model.json');return {labels:meta.labels,model};})();
+    stages.set(url,ready);ready.catch(()=>stages.delete(url));}
+  return stages.get(url);
 }
-async function predictStage(source){
-  const ai=await loadStage();if(!ai)return null;
-  const r=config.roi,w=r[2]*source.width,h=r[3]*source.height,s=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=224;
+async function predictStage(source,cfg){
+  const ai=await loadStage(cfg.stageModel);if(!ai)return null;
+  const r=cfg.roi,w=r[2]*source.width,h=r[3]*source.height,s=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=224;
   c.getContext('2d').drawImage(source,r[0]*source.width+(w-s)/2,r[1]*source.height+(h-s)/2,s,s,0,0,224,224);
   const p=tf.tidy(()=>ai.model.predict(tf.browser.fromPixels(c).toFloat().div(127.5).sub(1).expandDims()).dataSync()),i=p.indexOf(Math.max(...p));
   return {label:ai.labels[i],confidence:p[i]*100};
 }
 /* ---------- Lưu ---------- */
 function jpeg(src){const c=document.createElement('canvas'),s=Math.min(1,480/Math.max(src.width,src.height));c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);for(const q of [.8,.6,.4,.2]){const b=c.toDataURL('image/jpeg',q).split(',')[1];if(b.length<=80000)return b;}throw Error('Ảnh quá lớn.');}
+// Đo và lưu một ảnh vào nhật ký của loại cây `name`; trả về câu ghi chú nếu bỏ qua phần giai đoạn.
+async function storeShot(name,s,t){
+  needKey();const log=logs[name],cfg=log.config;let guess=null,note='';try{guess=await predictStage(s.canvas,cfg);}catch{note=' Chưa tải được mô hình giai đoạn nên bỏ qua phần đó.';}
+  const m=G.measure(s.data,cfg);
+  const r=await api('record',{crop:name,t,setup:cfg.setup,coverage:m.coverage,areaCm2:m.areaCm2,spanCm:m.spanCm,source:s.source,stage:guess,image:jpeg(s.canvas)});
+  log.records.push(r.record);log.records.sort((a,b)=>a.t-b.t);return note;
+}
 async function saveShot(){
   if(!shot||busy)return;if(changed()){text('status','Bạn vừa đổi khung đo, tỉ lệ hoặc độ nhạy. Bấm Lưu cài đặt trước.');return;}
   const s=shot;
   const t=s.source==='upload'?Date.parse($('when').value+':00+07:00'):s.t;if(!Number.isFinite(t)||t>Date.now()+60000){text('status','Ngày giờ chụp chưa đúng.');return;}
   busy=true;$('save').disabled=true;text('status','Đang lưu…');
   try{
-    needKey();let guess=null,note='';try{guess=await predictStage(s.canvas);}catch{note=' Chưa tải được mô hình giai đoạn nên bỏ qua phần đó.';}
-    const m=G.measure(s.data,config);
-    const r=await api('record',{t,setup:config.setup,coverage:m.coverage,areaCm2:m.areaCm2,spanCm:m.spanCm,source:s.source,stage:guess,image:jpeg(s.canvas)});
-    records.push(r.record);records.sort((a,b)=>a.t-b.t);series=config.setup;render();if(shot===s)shot.saved=true;text('status','Đã lưu ảnh '+timeVN(t)+'.'+note);return true;
-  }catch(e){text('status','Chưa lưu được: '+e.message);throw e;}finally{busy=false;$('save').disabled=!shot||!!shot.saved||!!G.problem(shot.m);}
+    const name=crop,note=await storeShot(name,s,t);s.saved=name;if(crop===name)series=config.setup;render();
+    text('status',`Đã lưu ảnh ${timeVN(t)} vào nhật ký ${G.CROPS[name]}.`+note);
+  }catch(e){text('status','Chưa lưu được: '+e.message);}finally{busy=false;if(shot)$('save').disabled=shot.saved===crop||!!G.problem(shot.m);}
 }
 /* ---------- Camera (chỉ khi mở từ Trạm Camera) ---------- */
 async function frame(ip){const res=await fetch('/camera/frame?ip='+encodeURIComponent(ip),{cache:'no-store',signal:AbortSignal.timeout(9000)});if(!res.ok)throw Error('Không đọc được camera. Kiểm tra IP, nguồn và Wi‑Fi.');return createImageBitmap(await res.blob());}
 // Chụp 3 khung liên tiếp, lấy khung có số đo ở giữa để bớt nhiễu.
-async function shoot(){
+async function shoot(cfg){
   const ip=V.streamUrl($('ip').value);if(!ip)throw Error('IP camera chưa đúng, ví dụ 192.168.1.50.');store.set('greensync.station.ip',$('ip').value.trim());
-  const got=[];for(let i=0;i<3;i++){const b=await frame(ip);const p=pixels(b);got.push({b,c:G.measure(p.data,draft).coverage});}
-  got.sort((a,b)=>a.c-b.c);got.forEach((g,i)=>{if(i!==1)g.b.close();});$('whenBox').hidden=true;show(got[1].b,{source:'camera',t:Date.now()});
+  const got=[];for(let i=0;i<3;i++){const b=await frame(ip);const p=pixels(b);got.push({b,p,c:G.measure(p.data,cfg).coverage});}
+  got.sort((a,b)=>a.c-b.c);for(const g of got)g.b.close();return {...got[1].p,source:'camera',t:Date.now()};
 }
 async function autoTick(){
-  const times=Number($('auto').value);if(!station||!times){text('autoStatus','');return;}
-  const waiting=$('key').value.trim().length<12;
-  text('autoStatus',waiting?'Nhập mã ghép nối bên dưới để tự chụp và lưu được.':'Đang bật tự chụp. Giữ cửa sổ này mở và không để máy tính ngủ.');
-  if(waiting||busy||mode||changed()||Date.now()<retryAt||G.dueSlot(times,records.filter(r=>r.setup===config.setup),Date.now())===null)return;
-  retryAt=Date.now()+10*60000;// lỗi thì thử lại sau 10 phút
-  try{await shoot();const bad=G.problem(shot.m);if(bad)throw Error(bad);await saveShot();}catch(e){text('autoStatus','Lần tự chụp vừa rồi chưa được: '+e.message+' Sẽ thử lại sau 10 phút.');}
+  if(!station)return;const on=CROPS.filter(k=>Number(store.get(AUTO+k)));if(!on.length){text('autoStatus','');return;}
+  if($('key').value.trim().length<12){text('autoStatus','Nhập mã ghép nối bên dưới để tự chụp và lưu được.');return;}
+  const names=on.map(k=>G.CROPS[k].toLowerCase()).join(' và ');text('autoStatus',`Đang bật tự chụp ${names}. Giữ cửa sổ này mở và không để máy tính ngủ.`);
+  if(busy||mode)return;
+  for(const k of on){
+    const {config:cfg,records:rows}=logs[k];
+    if(Date.now()<(retryAt[k]||0)||G.dueSlot(Number(store.get(AUTO+k)),rows.filter(r=>r.setup===cfg.setup),Date.now())===null)continue;
+    retryAt[k]=Date.now()+10*60000;busy=true;// lỗi thì thử lại sau 10 phút
+    try{const s=await shoot(cfg),bad=G.problem(G.measure(s.data,cfg));if(bad)throw Error(bad);await storeShot(k,s,s.t);render();text('status',`Đã tự chụp và lưu ảnh ${timeVN(s.t)} vào nhật ký ${G.CROPS[k]}.`);}
+    catch(e){text('autoStatus',`Lần tự chụp ${G.CROPS[k].toLowerCase()} vừa rồi chưa được: ${e.message} Sẽ thử lại sau 10 phút.`);}finally{busy=false;}
+  }
 }
 /* ---------- Hiển thị ---------- */
 function render(){
   const list=records.filter(r=>r.setup===series),days=G.daily(list),last=days.at(-1),cm=last&&last.areaCm2!==null,t=G.trend(days);
-  text('title','Theo dõi sinh trưởng: '+config.plant);
-  text('verdict',({none:'Chưa có ảnh nào trong đợt này.',wait:'Cần ảnh của hai ngày cách nhau ít nhất 3 ngày để biết cây lớn nhanh hay chậm.',growing:'Cây đang lớn.',stalled:'Cây lớn chậm hoặc đang chững lại. Nên kiểm tra nước, ánh sáng và dinh dưỡng.',shrinking:'Diện tích lá giảm. Kiểm tra lá héo, rụng, sâu ăn hoặc camera bị lệch.'})[t.state]);
+  text('title','Theo dõi sinh trưởng: '+G.CROPS[crop]);
+  text('verdict',({none:'Chưa có ảnh nào trong đợt này.',wait:'Cần ảnh của hai ngày cách nhau ít nhất 3 ngày để biết cây lớn nhanh hay chậm.',growing:'Cây đang lớn.',stalled:'Cây lớn chậm hoặc đang chững lại. Nên kiểm tra nước, ánh sáng và dinh dưỡng.'+(crop==='bap-cai'?' Nếu bắp cải đang cuốn bắp thì đây là bình thường.':''),shrinking:'Diện tích lá giảm. Kiểm tra lá héo, rụng, sâu ăn hoặc camera bị lệch.'})[t.state]);
   text('tArea',last?(cm?vn(last.areaCm2,0)+' cm²':vn(last.coverage)+'%'):'–');text('tAreaNote',last?(cm?`Bề rộng ${vn(last.spanCm)} cm, ngày ${dateVN(last.day)}`:`của khung đo, ngày ${dateVN(last.day)}`):'');
   text('tRate',t.rgr!=null?`${t.rgr>0?'+':''}${vn(t.rgr)}%/ngày`:'–');text('tRateNote',t.change!=null?`${t.change>0?'+':''}${vn(t.change)}% so với ngày ${dateVN(t.from)}`:'');
   const today=G.dayOf(Date.now()),age=config.plantedOn?G.daysBetween(config.plantedOn,today):null;text('tAge',age!==null&&age>=0?age+' ngày':'–');text('tAgeNote',config.plantedOn?'trồng ngày '+dateVN(config.plantedOn):'chưa nhập ngày trồng');
@@ -109,11 +120,11 @@ function render(){
   text('chartTitle',cm?'Diện tích lá theo ngày (cm²)':'Lá phủ khung đo theo ngày (%)');chart(days,cm?'areaCm2':'coverage',cm?' cm²':'%');
   const all=[...new Set([...records.map(r=>r.setup),config.setup])].sort((a,b)=>a-b);$('seriesBox').hidden=all.length<2;
   $('series').replaceChildren(...all.map((n,i)=>new Option(String(i+1)+(n===config.setup?' (đang theo dõi)':''),n,false,n===series)));
-  const body=$('log');body.replaceChildren();
+  const name=crop,log=logs[name],body=$('log');body.replaceChildren();
   for(const r of [...list].reverse()){const tr=body.insertRow(),im=new Image();im.loading='lazy';im.alt='Ảnh '+timeVN(r.t);im.src=imageUrl(r);tr.insertCell().append(im);
     for(const v of [timeVN(r.t),r.areaCm2!==null?vn(r.areaCm2,0)+' cm²':'–',vn(r.coverage)+'%',r.spanCm!==null?vn(r.spanCm)+' cm':'–',r.stage?`${stageName(r.stage)} (${vn(r.stage.confidence,0)}%)`:'–'])tr.insertCell().textContent=v;
     const del=document.createElement('button');del.type='button';del.textContent='Xóa';del.setAttribute('aria-label','Xóa ảnh '+timeVN(r.t));let sure=false;
-    del.addEventListener('click',async()=>{if(!sure){sure=true;del.textContent='Bấm lần nữa để xóa';setTimeout(()=>{sure=false;del.textContent='Xóa';},4000);return;}del.disabled=true;try{await api('delete',{id:r.id});records=records.filter(x=>x.id!==r.id);render();}catch(e){del.disabled=false;text('status','Chưa xóa được: '+e.message);}});tr.insertCell().append(del);}
+    del.addEventListener('click',async()=>{if(!sure){sure=true;del.textContent='Bấm lần nữa để xóa';setTimeout(()=>{sure=false;del.textContent='Xóa';},4000);return;}del.disabled=true;try{await api('delete',{crop:name,id:r.id});log.records.splice(log.records.indexOf(r),1);render();}catch(e){del.disabled=false;text('status','Chưa xóa được: '+e.message);}});tr.insertCell().append(del);}
   if(!list.length){const c=body.insertRow().insertCell();c.colSpan=7;c.textContent='Chưa có ảnh.';}
   $('play').disabled=list.length<2;$('csv').disabled=!list.length;
 }
@@ -144,28 +155,33 @@ function play(){
 function csv(){
   const q=v=>`"${String(v).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')}"`,list=records.filter(r=>r.setup===series);
   const rows=['thoi_diem,dien_tich_la_cm2,phu_khung_do_phan_tram,be_rong_cm,giai_doan_AI,do_tin_cay_AI,nguon',...list.map(r=>[q(timeVN(r.t)),r.areaCm2??'',r.coverage,r.spanCm??'',r.stage?q(stageName(r.stage)):'',r.stage?.confidence??'',r.source].join(','))];
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download='greensync-sinh-truong.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download=`greensync-sinh-truong-${crop}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-function fill(){draft={...config,roi:[...config.roi]};marks=[];$('plant').value=config.plant;$('planted').value=config.plantedOn||'';$('sens').value=config.sens;$('stageModel').value=config.stageModel||'';scaleText();draw();}
+function fill(){draft={...config,roi:[...config.roi]};marks=[];$('planted').value=config.plantedOn||'';$('sens').value=config.sens;$('stageModel').value=config.stageModel||'';scaleText();draw();}
 async function saveConfig(newSeries){
-  text('status','Đang lưu cài đặt…');
-  try{const r=await api('config',{plant:$('plant').value,plantedOn:$('planted').value||null,roi:draft.roi,cmWidth:draft.cmWidth,sens:$('sens').value,stageModel:$('stageModel').value.trim()||null,newSeries});const fresh=r.config.setup!==config.setup;config=r.config;series=config.setup;fill();render();text('status',fresh?'Đã lưu cài đặt và mở đợt theo dõi mới.':'Đã lưu cài đặt.');}
+  text('status','Đang lưu cài đặt…');const name=crop;
+  try{const r=await api('config',{crop:name,plantedOn:$('planted').value||null,roi:draft.roi,cmWidth:draft.cmWidth,sens:$('sens').value,stageModel:$('stageModel').value.trim()||null,newSeries});const fresh=r.config.setup!==logs[name].config.setup;logs[name].config=r.config;if(crop===name)choose(name);text('status',fresh?'Đã lưu cài đặt và mở đợt theo dõi mới.':'Đã lưu cài đặt.');}
   catch(e){text('status','Chưa lưu được cài đặt: '+e.message);}
 }
-async function load(){const r=await api('');config=r.config;records=r.records;series=config.setup;fill();render();}
+function choose(name){
+  if(playing)play();if(mode)setMode(mode);crop=name;({config,records}=logs[name]);series=config.setup;store.set('greensync.growth.crop',name);
+  $('crops').replaceChildren(...CROPS.map(k=>{const b=document.createElement('button');b.type='button';b.textContent=G.CROPS[k];b.setAttribute('aria-pressed',k===name);b.addEventListener('click',()=>{if(busy||k===crop)return;choose(k);text('status','');document.querySelector('#crops [aria-pressed=true]').focus();});return b;}));
+  text('autoLabel',`Tự chụp ${G.CROPS[name].toLowerCase()} mỗi ngày`);text('configTitle','Cài đặt theo dõi '+G.CROPS[name].toLowerCase());$('auto').value=store.get(AUTO+name)||'0';fill();render();
+}
+async function load(){for(const [i,r] of (await Promise.all(CROPS.map(k=>api('?crop='+k)))).entries())logs[CROPS[i]]={config:r.config,records:r.records};const last=store.get('greensync.growth.crop');choose(CROPS.includes(last)?last:CROPS[0]);}
 /* ---------- Khởi động ---------- */
 try{$('key').value=sessionStorage.getItem(KEY)||'';}catch{}
 draft={...config,roi:[...config.roi]};
-$('stationBox').hidden=!station;$('webNote').hidden=station;if(station){$('backLink').href='/camera-station.html';text('backLink','Về Trạm Camera');$('ip').value=store.get('greensync.station.ip')||'';$('auto').value=store.get('greensync.growth.auto')||'0';}
-$('shoot').addEventListener('click',async()=>{$('shoot').disabled=true;text('status','Đang chụp…');try{await shoot();text('status','');}catch(e){text('status',e.message);}finally{$('shoot').disabled=false;}});
+$('stationBox').hidden=!station;$('webNote').hidden=station;if(station){$('backLink').href='/camera-station.html';text('backLink','Về Trạm Camera');$('ip').value=store.get('greensync.station.ip')||'';}
+$('shoot').addEventListener('click',async()=>{$('shoot').disabled=true;text('status','Đang chụp…');try{const s=await shoot(draft);$('whenBox').hidden=true;shot=s;draw();text('status','');}catch(e){text('status',e.message);}finally{$('shoot').disabled=false;}});
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);$('when').value=new Date((f.lastModified||Date.now())+7*3600000).toISOString().slice(0,16);$('whenBox').hidden=false;show(b,{source:'upload'});text('status','Kiểm tra lại ngày giờ chụp. Ảnh cần chụp cùng vị trí và khoảng cách với các ảnh trước.');}catch{text('status','Không mở được ảnh này. Hãy dùng ảnh JPG hoặc PNG.');}e.target.value='';});
-$('save').addEventListener('click',()=>saveShot().catch(()=>{}));
+$('save').addEventListener('click',saveShot);
 $('drawRoi').addEventListener('click',()=>setMode('roi'));$('fullRoi').addEventListener('click',()=>{draft.roi=[0,0,1,1];draw();});$('drawScale').addEventListener('click',()=>setMode('scale'));
 $('sens').addEventListener('change',e=>{draft.sens=e.target.value;draw();});
 $('saveConfig').addEventListener('click',()=>saveConfig(false));$('newSeries').addEventListener('click',()=>saveConfig(true));
 $('series').addEventListener('change',e=>{series=Number(e.target.value);if(playing)play();render();});
 $('play').addEventListener('click',play);$('csv').addEventListener('click',csv);
-$('auto').addEventListener('change',e=>{store.set('greensync.growth.auto',e.target.value);retryAt=0;autoTick();});$('key').addEventListener('change',()=>{retryAt=0;autoTick();});
+$('auto').addEventListener('change',e=>{store.set(AUTO+crop,e.target.value);delete retryAt[crop];autoTick();});$('key').addEventListener('change',()=>{for(const k of CROPS)delete retryAt[k];autoTick();});
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(render,200);});
 load().then(()=>{autoTick();setInterval(autoTick,60000);}).catch(e=>{text('verdict','Chưa tải được nhật ký: '+e.message);if(station)setTimeout(()=>location.reload(),60000);});
 })();

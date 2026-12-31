@@ -8,7 +8,8 @@ h1,h2,b,button,.file,strong{font-family:"Be Vietnam Pro","Open Sans",system-ui,s
 .top{background:#06150a;color:#fff}.top .wrap{display:flex;justify-content:space-between;align-items:center;min-height:56px}.top a{color:#7fe39c;font-weight:600;padding:10px 0}
 main{padding-top:26px!important;padding-bottom:56px!important;display:grid;gap:20px}main>*{min-width:0}
 h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0;overflow-wrap:anywhere}h2{font-size:19px;margin:0}
-.lead{margin:-10px 0 0;font-size:18px;color:var(--mute);max-width:65ch}
+.crops{display:flex;gap:10px;flex-wrap:wrap}.crops button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:var(--on);outline:0}.crops button:focus-visible{outline:3px solid #f4b400}
+.lead{margin:0;font-size:18px;color:var(--mute);max-width:65ch}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border:1px solid var(--line);border-radius:16px}
 .tiles div{padding:16px 18px;display:grid;gap:2px;align-content:start;border-left:1px solid var(--line);min-width:0}.tiles div:first-child{border-left:0}
 .tiles span,.tiles small{color:var(--mute);font-size:14px}.tiles b{font-size:27px;line-height:1.25;overflow-wrap:anywhere}

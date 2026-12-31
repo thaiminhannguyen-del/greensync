@@ -3,7 +3,9 @@
 (function(root,make){const api=make();if(typeof module==='object'&&module.exports)module.exports=api;else root.GSGrowth=api;})(typeof self!=='undefined'?self:globalThis,()=>{'use strict';
 const SENS={low:12,normal:8,high:5};// ngưỡng "độ xanh": càng nhỏ càng dễ nhận là lá
 const DAY=86400000,TZ=7*3600000;// giờ Việt Nam
-const DEFAULT_CONFIG=Object.freeze({plant:'Cải xanh',plantedOn:null,roi:[0,0,1,1],cmWidth:null,sens:'normal',setup:0});
+// Mỗi loại cây có cài đặt, khung đo và nhật ký riêng.
+const CROPS=Object.freeze({'cai-xanh':'Cải xanh','bap-cai':'Bắp cải'});
+const DEFAULT_CONFIG=Object.freeze({plantedOn:null,roi:[0,0,1,1],cmWidth:null,sens:'normal',setup:0});
 const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}
 const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
 function lab(r,g,b){
@@ -69,5 +71,5 @@ function dueSlot(times,records,now){
   for(const h of SLOTS[times]||[]){const from=midnight+h*3600000;if(now>=from&&now<from+2*3600000&&!records.some(r=>r.source==='camera'&&r.t>=from&&r.t<=now))return h;}
   return null;
 }
-return {SLOTS,dueSlot,SENS,DEFAULT_CONFIG,lab,measure,problem,median,dayOf,daily,daysBetween,trend,validRoi,isDate};
+return {CROPS,SLOTS,dueSlot,SENS,DEFAULT_CONFIG,lab,measure,problem,median,dayOf,daily,daysBetween,trend,validRoi,isDate};
 });

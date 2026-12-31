@@ -103,6 +103,9 @@ class Handler(BaseHTTPRequestHandler):
                 if name=='image':
                     if not re.fullmatch(r'id=[0-9a-f-]{36}',u.query):return self.error(400,'Invalid image id')
                     query='?'+u.query
+                elif name=='':
+                    if u.query not in ('crop=cai-xanh','crop=bap-cai'):return self.error(400,'Invalid crop')
+                    query='?'+u.query
                 elif u.query:return self.error(404,'Route not allowed')
             else:
                 name=u.path.rsplit('/',1)[-1]

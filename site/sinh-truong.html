@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script>(function(){var t;try{t=localStorage.getItem("gs-theme")}catch(e){}document.documentElement.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
 <title>GreenSync | Theo dõi sinh trưởng</title>
-<meta name="description" content="Camera AI đo diện tích lá cải xanh mỗi ngày và vẽ biểu đồ sinh trưởng.">
+<meta name="description" content="Camera AI đo diện tích lá cải xanh và bắp cải mỗi ngày và vẽ biểu đồ sinh trưởng.">
 <link rel="icon" href="/favicon.ico"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/growth.css">
@@ -14,6 +14,7 @@
 <header class="top"><div class="wrap"><strong>GreenSync</strong><a id="backLink" href="/bang-dieu-khien">Về bảng điều khiển</a></div></header>
 <main class="wrap">
 <h1 id="title">Theo dõi sinh trưởng</h1>
+<div class="crops" id="crops" role="group" aria-label="Chọn loại cây"></div>
 <p class="lead" id="verdict" role="status">Đang tải nhật ký…</p>
 
 <section class="tiles" aria-label="Số đo mới nhất">
@@ -36,7 +37,7 @@
   <p id="measured" class="measured" role="status"></p>
   <div id="stationBox" hidden>
     <label>IP camera <input id="ip" inputmode="decimal" placeholder="192.168.1.50"></label>
-    <label>Tự chụp mỗi ngày <select id="auto"><option value="0">Tắt</option><option value="1">1 lần (8 giờ)</option><option value="2">2 lần (8, 15 giờ)</option><option value="4">4 lần (7, 10, 13, 16 giờ)</option></select></label>
+    <label><span id="autoLabel">Tự chụp mỗi ngày</span> <select id="auto"><option value="0">Tắt</option><option value="1">1 lần (8 giờ)</option><option value="2">2 lần (8, 15 giờ)</option><option value="4">4 lần (7, 10, 13, 16 giờ)</option></select></label>
     <div class="row"><button id="shoot" class="primary" type="button">Chụp từ camera</button></div>
     <p class="hint" id="autoStatus"></p>
   </div>
@@ -48,8 +49,7 @@
 </section>
 
 <section class="card">
-  <h2>Cài đặt theo dõi</h2>
-  <label>Tên cây <input id="plant" maxlength="60"></label>
+  <h2 id="configTitle">Cài đặt theo dõi</h2>
   <label>Ngày trồng <input id="planted" type="date"></label>
   <fieldset><legend>Khung đo</legend>
     <p class="hint">Kéo trên ảnh để khoanh đúng cây cần theo dõi, tránh cỏ nhựa và vật màu xanh khác.</p>
