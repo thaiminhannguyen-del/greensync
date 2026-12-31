@@ -35,7 +35,7 @@ test('lịch tự chụp: đúng khung giờ, không chụp trùng',()=>{
 });
 function setup(){const m=new Map(),env={PUSH_PAIRING_CODE:PAIR,GROWTH:{get:async k=>structuredClone(m.get(k)??null),set:async(k,v)=>{m.set(k,structuredClone(v));},del:async k=>{m.delete(k);}}};
   const call=async(path,data,token=PAIR)=>{const r=await handleGrowth(new Request('https://x.netlify.app/api/growth'+path,data===undefined?{}:{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(data)}),env);return {status:r.status,type:r.headers.get('Content-Type'),body:r.headers.get('Content-Type').startsWith('image')?Buffer.from(await r.arrayBuffer()):await r.json()};};return {m,call};}
-const conf={plant:'Bắp cải',plantedOn:'2026-12-01',roi:[0,0,1,1],cmWidth:40,sens:'normal',stageModel:null};
+const conf={plant:'Cải xanh',plantedOn:'2026-12-01',roi:[0,0,1,1],cmWidth:40,sens:'normal',stageModel:null};
 const rec=(setup=0,o={})=>({t:Date.now(),setup,coverage:8.3,areaCm2:100,spanCm:10,source:'camera',stage:null,image:'/9j/4AAQ',...o});
 test('máy chủ: xem công khai, ghi cần mã, lưu ảnh, xóa',async()=>{
   const {m,call}=setup();let r=await call('');assert.equal(r.status,200);assert.deepEqual(r.body.records,[]);assert.match(r.body.config.stageModel,/QaF13FUWm/);
