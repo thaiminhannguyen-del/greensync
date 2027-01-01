@@ -63,3 +63,8 @@ test('máy chủ: cải xanh và bắp cải có cài đặt và nhật ký riê
   for(const crop of [undefined,'xa-lach','__proto__'])assert.equal((await call('/record',rec(0,{crop}))).status,400);
   assert.equal((await call('')).status,400);
 });
+test('máy chủ: lưu kết quả nhận bệnh kèm số đo, từ chối kết quả sai',async()=>{
+  const {call}=setup();const r=await call('/record',rec(0,{disease:{label:'Đốm lá',confidence:88.44}}));
+  assert.deepEqual(r.body.record.disease,{label:'Đốm lá',confidence:88.4});assert.equal((await call('/record',rec())).body.record.disease,null);
+  assert.equal((await call('/record',rec(0,{disease:{label:'',confidence:50}}))).status,400);
+});

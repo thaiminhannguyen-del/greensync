@@ -1,4 +1,4 @@
-/* GreenSync · trang Theo dõi sinh trưởng: lấy ảnh, đo lá, lưu nhật ký, vẽ biểu đồ. Không điều khiển relay. */
+/* GreenSync · trang Camera AI chung (nhận bệnh do monitor.js chạy). Phần theo dõi sinh trưởng: lấy ảnh, đo lá, lưu nhật ký, vẽ biểu đồ. Không điều khiển relay. */
 (()=>{'use strict';
 const G=window.GSGrowth,V=window.GreenSyncVision,$=id=>document.getElementById(id);
 const station=location.hostname==='127.0.0.1'&&location.port==='8765',KEY='greensync.monitor.session.v1';
@@ -9,6 +9,9 @@ let crop=CROPS[0],config={...G.DEFAULT_CONFIG},draft=null,records=[],series=0,sh
 const text=(id,v)=>{$(id).textContent=v;};
 const vn=(v,d=1)=>v.toLocaleString('vi-VN',{maximumFractionDigits:d});
 const stageName=s=>s?STAGES[s.label.toLowerCase()]||s.label:null;
+const diseaseText=d=>!d?'–':d.confidence>70?`${d.label} (${vn(d.confidence,0)}%)`:'Chưa rõ';
+// Mô hình mặc định chỉ đoán giai đoạn cây, không phải mô hình nhận bệnh.
+const DEFAULT_MODEL=window.GSMonitorCore.MODEL,stageOnly=()=>(window.GreenSyncMonitor?.modelUrl()||DEFAULT_MODEL)===DEFAULT_MODEL;
 const dateVN=d=>d.split('-').reverse().slice(0,2).join('/');
 const timeVN=t=>new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const imageUrl=r=>'/api/growth/image?id='+r.id;
@@ -61,10 +64,13 @@ function loadStage(url){
     stages.set(url,ready);ready.catch(()=>stages.delete(url));}
   return stages.get(url);
 }
-async function predictStage(source,cfg){
-  const ai=await loadStage(cfg.stageModel);if(!ai)return null;
+// Phần ảnh vuông ở giữa khung đo của cây, dùng cho cả hai mô hình AI.
+function roiSquare(source,cfg){
   const r=cfg.roi,w=r[2]*source.width,h=r[3]*source.height,s=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=224;
-  c.getContext('2d').drawImage(source,r[0]*source.width+(w-s)/2,r[1]*source.height+(h-s)/2,s,s,0,0,224,224);
+  c.getContext('2d').drawImage(source,r[0]*source.width+(w-s)/2,r[1]*source.height+(h-s)/2,s,s,0,0,224,224);return c;
+}
+async function predictStage(c,cfg){
+  const ai=await loadStage(cfg.stageModel);if(!ai)return null;
   const p=tf.tidy(()=>ai.model.predict(tf.browser.fromPixels(c).toFloat().div(127.5).sub(1).expandDims()).dataSync()),i=p.indexOf(Math.max(...p));
   return {label:ai.labels[i],confidence:p[i]*100};
 }
@@ -72,9 +78,10 @@ async function predictStage(source,cfg){
 function jpeg(src){const c=document.createElement('canvas'),s=Math.min(1,480/Math.max(src.width,src.height));c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);for(const q of [.8,.6,.4,.2]){const b=c.toDataURL('image/jpeg',q).split(',')[1];if(b.length<=80000)return b;}throw Error('Ảnh quá lớn.');}
 // Đo và lưu một ảnh vào nhật ký của loại cây `name`; trả về câu ghi chú nếu bỏ qua phần giai đoạn.
 async function storeShot(name,s,t){
-  needKey();const log=logs[name],cfg=log.config;let guess=null,note='';try{guess=await predictStage(s.canvas,cfg);}catch{note=' Chưa tải được mô hình giai đoạn nên bỏ qua phần đó.';}
+  needKey();const log=logs[name],cfg=log.config;let guess=null,note='';try{guess=await predictStage(roiSquare(s.canvas,cfg),cfg);}catch{note=' Chưa tải được mô hình giai đoạn nên bỏ qua phần đó.';}
+  let disease=null;if(!stageOnly())try{disease=await window.GreenSyncMonitor.classify(roiSquare(s.canvas,cfg));}catch{}
   const m=G.measure(s.data,cfg);
-  const r=await api('record',{crop:name,t,setup:cfg.setup,coverage:m.coverage,areaCm2:m.areaCm2,spanCm:m.spanCm,source:s.source,stage:guess,image:jpeg(s.canvas)});
+  const r=await api('record',{crop:name,t,setup:cfg.setup,coverage:m.coverage,areaCm2:m.areaCm2,spanCm:m.spanCm,source:s.source,stage:guess,disease,image:jpeg(s.canvas)});
   log.records.push(r.record);log.records.sort((a,b)=>a.t-b.t);return note;
 }
 async function saveShot(){
@@ -88,10 +95,10 @@ async function saveShot(){
   }catch(e){text('status','Chưa lưu được: '+e.message);}finally{busy=false;if(shot)$('save').disabled=shot.saved===crop||!!G.problem(shot.m);}
 }
 /* ---------- Camera (chỉ khi mở từ Trạm Camera) ---------- */
-async function frame(ip){const res=await fetch('/camera/frame?ip='+encodeURIComponent(ip),{cache:'no-store',signal:AbortSignal.timeout(9000)});if(!res.ok)throw Error('Không đọc được camera. Kiểm tra IP, nguồn và Wi‑Fi.');return createImageBitmap(await res.blob());}
+async function frame(ip){const res=await fetch('/camera/frame?ip='+encodeURIComponent(ip),{cache:'no-store',signal:AbortSignal.timeout(14000)});if(!res.ok)throw Error('Không đọc được camera. Kiểm tra IP, nguồn và Wi‑Fi.');return createImageBitmap(await res.blob());}
 // Chụp 3 khung liên tiếp, lấy khung có số đo ở giữa để bớt nhiễu.
 async function shoot(cfg){
-  const ip=V.streamUrl($('ip').value);if(!ip)throw Error('IP camera chưa đúng, ví dụ 192.168.1.50.');store.set('greensync.station.ip',$('ip').value.trim());
+  const ip=V.streamUrl($('stationCameraIp').value);if(!ip)throw Error('IP camera chưa đúng, ví dụ 192.168.1.50.');store.set('greensync.station.ip',$('stationCameraIp').value.trim());
   const got=[];for(let i=0;i<3;i++){const b=await frame(ip);const p=pixels(b);got.push({b,p,c:G.measure(p.data,cfg).coverage});}
   got.sort((a,b)=>a.c-b.c);for(const g of got)g.b.close();return {...got[1].p,source:'camera',t:Date.now()};
 }
@@ -122,10 +129,10 @@ function render(){
   $('series').replaceChildren(...all.map((n,i)=>new Option(String(i+1)+(n===config.setup?' (đang theo dõi)':''),n,false,n===series)));
   const name=crop,log=logs[name],body=$('log');body.replaceChildren();
   for(const r of [...list].reverse()){const tr=body.insertRow(),im=new Image();im.loading='lazy';im.alt='Ảnh '+timeVN(r.t);im.src=imageUrl(r);tr.insertCell().append(im);
-    for(const v of [timeVN(r.t),r.areaCm2!==null?vn(r.areaCm2,0)+' cm²':'–',vn(r.coverage)+'%',r.spanCm!==null?vn(r.spanCm)+' cm':'–',r.stage?`${stageName(r.stage)} (${vn(r.stage.confidence,0)}%)`:'–'])tr.insertCell().textContent=v;
+    for(const v of [timeVN(r.t),r.areaCm2!==null?vn(r.areaCm2,0)+' cm²':'–',vn(r.coverage)+'%',r.spanCm!==null?vn(r.spanCm)+' cm':'–',r.stage?`${stageName(r.stage)} (${vn(r.stage.confidence,0)}%)`:'–',diseaseText(r.disease)])tr.insertCell().textContent=v;
     const del=document.createElement('button');del.type='button';del.textContent='Xóa';del.setAttribute('aria-label','Xóa ảnh '+timeVN(r.t));let sure=false;
     del.addEventListener('click',async()=>{if(!sure){sure=true;del.textContent='Bấm lần nữa để xóa';setTimeout(()=>{sure=false;del.textContent='Xóa';},4000);return;}del.disabled=true;try{await api('delete',{crop:name,id:r.id});log.records.splice(log.records.indexOf(r),1);render();}catch(e){del.disabled=false;text('status','Chưa xóa được: '+e.message);}});tr.insertCell().append(del);}
-  if(!list.length){const c=body.insertRow().insertCell();c.colSpan=7;c.textContent='Chưa có ảnh.';}
+  if(!list.length){const c=body.insertRow().insertCell();c.colSpan=8;c.textContent='Chưa có ảnh.';}
   $('play').disabled=list.length<2;$('csv').disabled=!list.length;
 }
 const svg=(n,a,txt)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;};
@@ -154,7 +161,7 @@ function play(){
 }
 function csv(){
   const q=v=>`"${String(v).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')}"`,list=records.filter(r=>r.setup===series);
-  const rows=['thoi_diem,dien_tich_la_cm2,phu_khung_do_phan_tram,be_rong_cm,giai_doan_AI,do_tin_cay_AI,nguon',...list.map(r=>[q(timeVN(r.t)),r.areaCm2??'',r.coverage,r.spanCm??'',r.stage?q(stageName(r.stage)):'',r.stage?.confidence??'',r.source].join(','))];
+  const rows=['thoi_diem,dien_tich_la_cm2,phu_khung_do_phan_tram,be_rong_cm,giai_doan_AI,do_tin_cay_AI,benh_AI,do_tin_cay_benh_AI,nguon',...list.map(r=>[q(timeVN(r.t)),r.areaCm2??'',r.coverage,r.spanCm??'',r.stage?q(stageName(r.stage)):'',r.stage?.confidence??'',r.disease?q(r.disease.label):'',r.disease?.confidence??'',r.source].join(','))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv'}));a.download=`greensync-sinh-truong-${crop}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function fill(){draft={...config,roi:[...config.roi]};marks=[];$('planted').value=config.plantedOn||'';$('sens').value=config.sens;$('stageModel').value=config.stageModel||'';scaleText();draw();}
@@ -171,8 +178,17 @@ function choose(name){
 async function load(){for(const [i,r] of (await Promise.all(CROPS.map(k=>api('?crop='+k)))).entries())logs[CROPS[i]]={config:r.config,records:r.records};const last=store.get('greensync.growth.crop');choose(CROPS.includes(last)?last:CROPS[0]);}
 /* ---------- Khởi động ---------- */
 try{$('key').value=sessionStorage.getItem(KEY)||'';}catch{}
+// monitor.js nhận ra Trạm Camera qua ô IP, nên bỏ ô này khi mở trên website.
+if(!station){$('ipBox').remove();$('diseaseButtons').remove();$('cameraAnalysisStatus').remove();}
+const AI_AUTO='greensync.disease.auto';
+function syncKey(){const k=$('key').value.trim();window.GreenSyncMonitor?.setKey(k.length>=12?k:'');return k.length>=12;}
+function resumeAi(){if(station&&syncKey()&&store.get(AI_AUTO)==='1'&&!$('cameraStart').disabled&&$('stationCameraIp').value)$('cameraStart').click();}
+// Chạy trước các nút của monitor.js: thiếu mã thì nhắc nhập ngay trên trang.
+for(const [id,out] of [['cameraStart','cameraAnalysisStatus'],['modelSave','modelStatus'],['modelSaveAlerts','modelStatus']])$(id)?.addEventListener('click',e=>{if(syncKey()){if(id==='cameraStart')store.set(AI_AUTO,'1');return;}e.stopImmediatePropagation();$('key').focus();text($(out)?out:'modelStatus','Nhập mã ghép nối (ít nhất 12 ký tự) rồi thử lại.');});
+$('cameraStop')?.addEventListener('click',()=>store.set(AI_AUTO,'0'));
+const showModel=()=>{$('modelNotice').hidden=!stageOnly();};window.addEventListener('greensync:model',showModel);showModel();
 draft={...config,roi:[...config.roi]};
-$('stationBox').hidden=!station;$('webNote').hidden=station;if(station){$('backLink').href='/camera-station.html';text('backLink','Về Trạm Camera');$('ip').value=store.get('greensync.station.ip')||'';}
+$('stationBox').hidden=!station;$('webNote').hidden=station;if(station){$('backLink').href='/camera-station.html';text('backLink','Về Trạm Camera');}
 $('shoot').addEventListener('click',async()=>{$('shoot').disabled=true;text('status','Đang chụp…');try{const s=await shoot(draft);$('whenBox').hidden=true;shot=s;draw();text('status','');}catch(e){text('status',e.message);}finally{$('shoot').disabled=false;}});
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f);$('when').value=new Date((f.lastModified||Date.now())+7*3600000).toISOString().slice(0,16);$('whenBox').hidden=false;show(b,{source:'upload'});text('status','Kiểm tra lại ngày giờ chụp. Ảnh cần chụp cùng vị trí và khoảng cách với các ảnh trước.');}catch{text('status','Không mở được ảnh này. Hãy dùng ảnh JPG hoặc PNG.');}e.target.value='';});
 $('save').addEventListener('click',saveShot);
@@ -181,7 +197,7 @@ $('sens').addEventListener('change',e=>{draft.sens=e.target.value;draw();});
 $('saveConfig').addEventListener('click',()=>saveConfig(false));$('newSeries').addEventListener('click',()=>saveConfig(true));
 $('series').addEventListener('change',e=>{series=Number(e.target.value);if(playing)play();render();});
 $('play').addEventListener('click',play);$('csv').addEventListener('click',csv);
-$('auto').addEventListener('change',e=>{store.set(AUTO+crop,e.target.value);delete retryAt[crop];autoTick();});$('key').addEventListener('change',()=>{for(const k of CROPS)delete retryAt[k];autoTick();});
+$('auto').addEventListener('change',e=>{store.set(AUTO+crop,e.target.value);delete retryAt[crop];autoTick();});$('key').addEventListener('change',()=>{for(const k of CROPS)delete retryAt[k];resumeAi();autoTick();});
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(render,200);});
-load().then(()=>{autoTick();setInterval(autoTick,60000);}).catch(e=>{text('verdict','Chưa tải được nhật ký: '+e.message);if(station)setTimeout(()=>location.reload(),60000);});
+load().then(()=>{resumeAi();autoTick();setInterval(autoTick,60000);}).catch(e=>{text('verdict','Chưa tải được nhật ký: '+e.message);if(station)setTimeout(()=>location.reload(),60000);});
 })();

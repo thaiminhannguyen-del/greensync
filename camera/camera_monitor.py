@@ -10,6 +10,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
@@ -22,6 +23,8 @@ STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html'
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
 GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
+# Nhận bệnh và theo dõi sinh trưởng dùng chung camera: mỗi lúc chỉ mở một kết nối tới camera.
+CAMERA_LOCK = threading.Lock()
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -91,7 +94,10 @@ class Handler(BaseHTTPRequestHandler):
                 values=urllib.parse.parse_qs(u.query,strict_parsing=True)
                 if set(values)!={'ip'} or len(values['ip'])!=1:raise ValueError()
                 url=validate_ip(values['ip'][0]);req=urllib.request.Request(url,headers={'Accept':'image/jpeg,multipart/x-mixed-replace','Connection':'close'})
-                with OPENER.open(req,timeout=5) as stream:jpeg=get_jpeg(stream)
+                if not CAMERA_LOCK.acquire(timeout=6):raise TimeoutError()
+                try:
+                    with OPENER.open(req,timeout=5) as stream:jpeg=get_jpeg(stream)
+                finally:CAMERA_LOCK.release()
                 return self.respond(200,jpeg,'image/jpeg')
             except Exception:return self.error(502,'Cannot read local camera /stream. Check IP, Wi-Fi, and camera firmware.')
         growth=u.path=='/api/growth' or u.path.startswith('/api/growth/')
@@ -141,7 +147,7 @@ def main():
     with ThreadingHTTPServer((HOST,PORT),Handler) as server:
         server.worker=worker
         print('GreenSync Camera Station:',ORIGIN,'->',worker,flush=True)
-        if not a.no_open:webbrowser.open(ORIGIN)
+        if not a.no_open:webbrowser.open(ORIGIN+'/sinh-truong')
         try:server.serve_forever()
         except KeyboardInterrupt:pass
 if __name__=='__main__':main()

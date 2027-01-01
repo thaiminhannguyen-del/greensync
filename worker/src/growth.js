@@ -17,8 +17,9 @@ export function validConfig(v){
 }
 export function validRecord(v,now){
   if(!v||!num(v.t,Date.UTC(2020,0,1),now+600000)||!num(v.coverage,0.01,100)||!(v.areaCm2===null||num(v.areaCm2,0,1e6))||!(v.spanCm===null||num(v.spanCm,0,1000))||!['camera','upload'].includes(v.source))return null;
-  if(!(v.stage===null||v.stage===undefined||text(v.stage?.label,120)&&num(v.stage.confidence,0,100)))return null;
-  return {t:Math.round(v.t),coverage:v.coverage,areaCm2:v.areaCm2,spanCm:v.spanCm,source:v.source,stage:v.stage?{label:v.stage.label,confidence:Math.round(v.stage.confidence*10)/10}:null};
+  const guess=g=>g===null||g===undefined?null:text(g.label,120)&&num(g.confidence,0,100)?{label:g.label,confidence:Math.round(g.confidence*10)/10}:false;
+  const stage=guess(v.stage),disease=guess(v.disease);if(stage===false||disease===false)return null;
+  return {t:Math.round(v.t),coverage:v.coverage,areaCm2:v.areaCm2,spanCm:v.spanCm,source:v.source,stage,disease};
 }
 export async function handleGrowth(req,env){
   const st=env.GROWTH;if(!st)return fail('Kho sinh trưởng chưa sẵn sàng.',503);
