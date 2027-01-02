@@ -19,7 +19,7 @@ PORT = 8765
 HOST = '127.0.0.1'
 ORIGIN = f'http://{HOST}:{PORT}'
 ALLOWED_NETS = tuple(ipaddress.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16'))
-STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js'}
+STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js','/icons/icon-192.png':'icons/icon-192.png'}
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
 GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
@@ -87,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():return self.error(403,'Local origin required')
         u=urllib.parse.urlsplit(self.path)
         if self.command=='GET' and u.path in STATIC and not u.query:
-            p=ROOT/STATIC[u.path];ctype='text/html; charset=utf-8' if p.suffix=='.html' else 'text/css; charset=utf-8' if p.suffix=='.css' else 'application/javascript; charset=utf-8'
+            p=ROOT/STATIC[u.path];ctype='text/html; charset=utf-8' if p.suffix=='.html' else 'text/css; charset=utf-8' if p.suffix=='.css' else 'image/png' if p.suffix=='.png' else 'application/javascript; charset=utf-8'
             return self.respond(200,p.read_bytes(),ctype)
         if self.command=='GET' and u.path=='/camera/frame':
             try:
