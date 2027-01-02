@@ -2,7 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GSMonitorCore=api;})(globalThis,()=>{
   'use strict';
   const MODEL='https://teachablemachine.withgoogle.com/models/QaF13FUWm/';
-  const modelURL=raw=>{if(typeof raw!=='string'||raw.length>250)return null;const m=/^https:\/\/teachablemachine\.withgoogle\.com\/models\/([A-Za-z0-9_-]{3,100})(?:\/(?:model\.json|metadata\.json)?)?$/.exec(raw.trim());return m?`https://teachablemachine.withgoogle.com/models/${m[1]}/`:null;};
+  const modelURL=raw=>{if(typeof raw!=='string'||raw.length>250)return null;const own=/^\/models\/([a-z0-9-]{3,40})(?:\/(?:model\.json|metadata\.json)?)?$/.exec(raw.trim());if(own)return `/models/${own[1]}/`;const m=/^https:\/\/teachablemachine\.withgoogle\.com\/models\/([A-Za-z0-9_-]{3,100})(?:\/(?:model\.json|metadata\.json)?)?$/.exec(raw.trim());return m?`https://teachablemachine.withgoogle.com/models/${m[1]}/`:null;};
   const validLabels=labels=>Array.isArray(labels)&&labels.length>=2&&labels.length<=100&&new Set(labels).size===labels.length&&new TextEncoder().encode(JSON.stringify(labels)).length<=12000&&labels.every(s=>typeof s==='string'&&s.length<=120&&s.trim().length>0&&!/[\x00-\x1f\x7f]/.test(s));
   const sameLabels=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((s,i)=>s===b[i]);
   const defaultModel=()=>({url:MODEL,labels:[],alerts:[],revision:0,version:0,metadataTag:null});

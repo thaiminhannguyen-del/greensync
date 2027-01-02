@@ -55,7 +55,7 @@
     <ol class="steps">
       <li id="stepShot"><div><h3>Chụp ảnh đầu tiên</h3><p>Ảnh từ camera hoặc điện thoại đều được. Trang đo diện tích lá ngay.</p></div><button type="button" data-tab="chup">Chụp và đo</button></li>
       <li id="stepPlanted"><div><h3>Nhập ngày trồng</h3><p>Để tính tuổi cây và so sánh giữa các đợt.</p></div><button type="button" data-tab="chup" data-focus="planted">Nhập ngày</button></li>
-      <li id="modelNotice"><div><h3>Nạp mô hình nhận bệnh</h3><p>Mô hình đang cài chỉ đoán giai đoạn cây. Huấn luyện mô hình 7 lớp rồi dán link vào phần cài đặt.</p></div><button type="button" data-tab="cai-dat" data-focus="modelUrl">Dán link</button></li>
+      <li id="modelNotice"><div><h3>Bật mô hình nhận bệnh</h3><p>GreenSync có sẵn mô hình nhận bệnh lá, sâu ăn lá và ốc sên. Mô hình đang cài chỉ đoán giai đoạn cây.</p></div><button type="button" class="useModel">Dùng mô hình có sẵn</button></li>
     </ol>
   </section>
   <section id="chartBox">
@@ -97,7 +97,7 @@
       </fieldset>
       <details><summary>Tùy chọn nâng cao</summary>
         <label>Độ nhạy màu lá <select id="sens"><option value="low">Thấp (bớt nhận nhầm)</option><option value="normal">Vừa</option><option value="high">Cao (lá nhạt hoặc xanh xám)</option></select></label>
-        <label>Link mô hình giai đoạn, để trống nếu không dùng <input id="stageModel" type="url" maxlength="250"></label>
+        <label>Link mô hình giai đoạn, để trống nếu không dùng <input id="stageModel" type="text" inputmode="url" maxlength="250"></label>
         <p class="hint">Khi dời camera, hãy bắt đầu đợt mới vì số đo cũ không còn so sánh được.</p>
         <div class="row"><button id="newSeries" type="button">Bắt đầu đợt mới</button></div>
       </details>
@@ -118,10 +118,10 @@
     </div>
   </section>
   <section class="set" aria-labelledby="modelTitle">
-    <div><h2 id="modelTitle">Mô hình nhận bệnh</h2><p class="hint">Dùng mô hình ảnh đã xuất bản trên Teachable Machine.</p></div>
+    <div><h2 id="modelTitle">Mô hình nhận bệnh</h2><p class="hint">Dùng mô hình có sẵn của GreenSync, hoặc dán link mô hình của bạn trên Teachable Machine.</p></div>
     <div class="stack">
-      <label>Link mô hình <input id="modelUrl" type="url" maxlength="250" autocomplete="off" spellcheck="false"></label>
-      <div class="row"><button id="modelSave" class="primary" type="button">Lưu mô hình</button></div>
+      <label>Link mô hình <input id="modelUrl" type="text" inputmode="url" maxlength="250" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button id="modelSave" class="primary" type="button">Lưu mô hình</button><button type="button" class="useModel">Dùng mô hình có sẵn</button></div>
       <p id="modelStatus" class="hint" role="status"></p>
     </div>
   </section>

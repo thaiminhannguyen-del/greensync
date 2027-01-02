@@ -23,6 +23,7 @@ STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html'
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
 GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
+MAX_MODEL = 12_000_000
 # Nhận bệnh và theo dõi sinh trưởng dùng chung camera: mỗi lúc chỉ mở một kết nối tới camera.
 CAMERA_LOCK = threading.Lock()
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -100,6 +101,14 @@ class Handler(BaseHTTPRequestHandler):
                 finally:CAMERA_LOCK.release()
                 return self.respond(200,jpeg,'image/jpeg')
             except Exception:return self.error(502,'Cannot read local camera /stream. Check IP, Wi-Fi, and camera firmware.')
+        if self.command=='GET' and re.fullmatch(r'/models/[a-z0-9-]{3,40}/(model\.json|metadata\.json|weights\.bin)',u.path):
+            # Lấy mô hình từ website để luôn cùng phiên bản với máy chủ.
+            try:
+                with OPENER.open(urllib.request.Request(self.server.worker+u.path,headers={'Accept':'*/*'}),timeout=25) as res:
+                    raw=res.read(MAX_MODEL+1)
+                    if len(raw)>MAX_MODEL:return self.error(502,'Model too large')
+                    return self.respond(200,raw,'application/json; charset=utf-8' if u.path.endswith('.json') else 'application/octet-stream')
+            except Exception:return self.error(502,'Cannot load model from GreenSync website')
         growth=u.path=='/api/growth' or u.path.startswith('/api/growth/')
         if growth or (u.path.startswith('/api/monitor/') and not u.query):
             query='';limit=160_000

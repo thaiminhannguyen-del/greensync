@@ -1,7 +1,7 @@
 // Nhật ký sinh trưởng cây trồng: cấu hình khung đo, số đo từng ảnh và ảnh thu nhỏ (Netlify Blobs).
 // Đọc là công khai để xem biểu đồ; mọi thay đổi cần mã ghép nối. Không điều khiển relay.
 import {auth,body} from './monitor.js';
-import {modelURL,DEFAULT_MODEL} from './model-schema.js';
+import {modelURL,DEFAULT_MODEL as OLD_STAGE_MODEL} from './model-schema.js';
 import Growth from '../../site/growth-core.js';
 export const MAX_RECORDS=1000,MAX_IMAGE=80000;
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -9,7 +9,9 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers}
 const fail=(error,status=400)=>json({ok:false,error},status);
 const num=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
 const text=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
-const defaults=()=>({...Growth.DEFAULT_CONFIG,stageModel:DEFAULT_MODEL});
+const STAGE_MODEL='/models/sinh-truong/';// thay mô hình SINH_TRUONG_PROTO cũ, vốn nhận nhầm nền thành cây
+const defaults=()=>({...Growth.DEFAULT_CONFIG,stageModel:STAGE_MODEL});
+const current=c=>!c?defaults():c.stageModel===OLD_STAGE_MODEL?{...c,stageModel:STAGE_MODEL}:c;
 export function validConfig(v){
   if(!v||!(v.plantedOn===null||Growth.isDate(v.plantedOn))||!Growth.validRoi(v.roi)||!(v.cmWidth===null||num(v.cmWidth,1,1000))||!Object.hasOwn(Growth.SENS,v.sens))return null;
   const stageModel=v.stageModel===null?null:modelURL(v.stageModel);if(v.stageModel!==null&&!stageModel)return null;
@@ -29,7 +31,7 @@ export async function handleGrowth(req,env){
     if(req.method==='GET'){
       if(path===''){
         const crop=u.searchParams.get('crop');if(!isCrop(crop))return fail('Chưa chọn loại cây hợp lệ.');
-        return json({ok:true,crop,config:await st.get(crop+'/config')||defaults(),records:await st.get(crop+'/records')||[]});
+        return json({ok:true,crop,config:current(await st.get(crop+'/config')),records:await st.get(crop+'/records')||[]});
       }
       if(path==='image'){
         const id=u.searchParams.get('id')||'';if(!/^[0-9a-f-]{36}$/.test(id))return fail('Mã ảnh không hợp lệ.');

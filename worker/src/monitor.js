@@ -110,7 +110,7 @@ export class GreenSyncMonitor {
     else if(p==='/model'){
       if(v.expectedVersion!==s.model.version)return fail('Cấu hình đã thay đổi. Đồng bộ rồi thử lại.',409);
       if(!modelURL(v.url))return fail('Link mô hình Teachable Machine không hợp lệ.');
-      let metadata;try{metadata=await readMetadata(v.url);}catch(e){return fail('Không cập nhật được mô hình: '+String(e.message).slice(0,180),422);}
+      let metadata;try{metadata=await readMetadata(v.url,fetch,this.env?.SITE_ORIGIN);}catch(e){return fail('Không cập nhật được mô hình: '+String(e.message).slice(0,180),422);}
       s.model=nextConfig(s.model,metadata);s.vision=null;s.candidate=null;
       for(const k of Object.keys(s.episodes))if(k.startsWith('ai:'))delete s.episodes[k];
     }

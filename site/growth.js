@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const G=window.GSGrowth,V=window.GreenSyncVision,$=id=>document.getElementById(id);
 const station=location.hostname==='127.0.0.1'&&location.port==='8765',KEY='greensync.monitor.session.v1';
-const STAGES={nay_mam:'Nảy mầm',cay_con:'Cây con',truong_thanh:'Trưởng thành',thu_hoach:'Thu hoạch'};
+const STAGES={nay_mam:'Nảy mầm',cay_con:'Cây con',truong_thanh:'Trưởng thành',thu_hoach:'Thu hoạch',nen:'Không thấy cây'};
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 const CROPS=Object.keys(G.CROPS),AUTO='greensync.growth.auto.',logs={};// logs[loại cây]={config,records}
 let crop=CROPS[0],config={...G.DEFAULT_CONFIG},draft=null,records=[],series=0,shot=null,busy=false,mode=null,drag=null,marks=[],playing=null;const retryAt={};
@@ -20,7 +20,8 @@ function openTab(name,focus){
 }
 
 const vn=(v,d=1)=>v.toLocaleString('vi-VN',{maximumFractionDigits:d});
-const stageName=s=>s?STAGES[s.label.toLowerCase()]||s.label:null;
+const stageKey=l=>l.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[\s-]+/g,'_');
+const stageName=s=>s?STAGES[stageKey(s.label)]||s.label:null;
 const diseaseText=d=>!d?'–':d.confidence>70?`${d.label} (${vn(d.confidence,0)}%)`:'Chưa rõ';
 // Mô hình mặc định chỉ đoán giai đoạn cây, không phải mô hình nhận bệnh.
 const DEFAULT_MODEL=window.GSMonitorCore.MODEL,stageOnly=()=>(window.GreenSyncMonitor?.modelUrl()||DEFAULT_MODEL)===DEFAULT_MODEL;
@@ -71,7 +72,7 @@ function loadStage(url){
   if(!url)return Promise.resolve(null);
   if(!stages.has(url)){const ready=(async()=>{if(!window.tf)await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
     // Teachable Machine chuyển hướng tệp mô hình sang Google Cloud Storage; đọc thẳng ở đó.
-    const base='https://storage.googleapis.com/tm-model/'+url.split('/models/')[1];
+    const base=url[0]==='/'?url:'https://storage.googleapis.com/tm-model/'+url.split('/models/')[1];
     const meta=await (await fetch(base+'metadata.json')).json(),model=await tf.loadLayersModel(base+'model.json');return {labels:meta.labels,model};})();
     stages.set(url,ready);ready.catch(()=>stages.delete(url));}
   return stages.get(url);
@@ -216,6 +217,7 @@ new MutationObserver(caption).observe($('cameraPreview'),{attributes:true,attrib
 for(const k of TABS)$('tab-'+k).addEventListener('click',()=>openTab(k));
 document.querySelector('[role=tablist]').addEventListener('keydown',e=>{const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(!step)return;const i=(TABS.indexOf(document.activeElement.getAttribute('aria-controls'))+step+TABS.length)%TABS.length;openTab(TABS[i],'tab-'+TABS[i]);});
 for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{openTab(b.dataset.tab,b.dataset.focus||'tab-'+b.dataset.tab);});
+for(const b of document.querySelectorAll('.useModel'))b.addEventListener('click',()=>{const u=$('modelUrl');u.value='/models/benh-la/';u.dispatchEvent(new Event('input'));openTab('cai-dat','modelUrl');$('modelSave').click();});
 if(TABS.includes(location.hash.slice(1)))openTab(location.hash.slice(1));
 $('theme').addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('gs-theme',t);});
 draft={...config,roi:[...config.roi]};
