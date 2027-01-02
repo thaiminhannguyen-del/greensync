@@ -9,6 +9,7 @@
     "test": "node --test worker/tests/*.test.mjs netlify/tests/*.test.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@block65/webcrypto-web-push": "2.0.0",
     "@netlify/blobs": "^8.1.0"
   }

@@ -2,6 +2,7 @@
 //  - SUBSCRIPTIONS, DEVICE_STATE (Cloudflare KV)  -> kho Blobs "gs-subscriptions", "gs-device"
 //  - MONITOR_STATE (Durable Object)                -> kho Blobs "gs-monitor"
 //  - Nhật ký sinh trưởng (số đo + ảnh nhỏ)      -> kho Blobs "gs-growth"
+//  - Lời khuyên của trợ lý AI và số lượt dùng trong ngày -> kho Blobs "gs-assistant"
 //  - Lịch sử cảm biến (SQLite trong Durable Object) -> kho Blobs "gs-history"
 import {getStore} from '@netlify/blobs';
 import {GreenSyncMonitor} from '../../worker/src/monitor.js';
@@ -72,6 +73,7 @@ export function makeEnv(overrides={},open=store){
     SUBSCRIPTIONS:kvOn(open('gs-subscriptions')),
     DEVICE_STATE:kvOn(open('gs-device')),
     GROWTH:blobOn(open('gs-growth')),
+    ASSISTANT:blobOn(open('gs-assistant')),
     ...overrides,
   };
   if(!env.MONITOR_STATE)env.MONITOR_STATE=monitorNamespace(env,open('gs-monitor'),blobOn(open('gs-history')));

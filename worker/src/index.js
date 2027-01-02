@@ -4,6 +4,7 @@ import {handleMonitor,handleHistory,handleTelegramWebhook,handleZaloWebhook,moni
 export {GreenSyncMonitor};
 import { handleBridge } from './bridge.js';
 import {handleGrowth} from './growth.js';
+import {handleAssistant} from './assistant.js';
 import {getWeather,refreshWeatherScheduled} from './weather.js';
  /* GreenSync backend (Web Push, monitor, bridge, history). Runs on Netlify Functions via netlify/functions/api.mjs.
  * All secrets are Netlify environment variables, NEVER embedded into site files.
@@ -123,6 +124,11 @@ export default {
     }
     if(path==='/api/growth'||path.startsWith('/api/growth/')) {
       const response=await handleGrowth(request,env);
+      const headers=new Headers(response.headers);Object.entries(cors).forEach(([k,v])=>headers.set(k,v));
+      return new Response(response.body,{status:response.status,headers});
+    }
+    if(path==='/api/assistant') {
+      const response=await handleAssistant(request,env);
       const headers=new Headers(response.headers);Object.entries(cors).forEach(([k,v])=>headers.set(k,v));
       return new Response(response.body,{status:response.status,headers});
     }

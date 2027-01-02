@@ -10,6 +10,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
@@ -18,10 +19,13 @@ PORT = 8765
 HOST = '127.0.0.1'
 ORIGIN = f'http://{HOST}:{PORT}'
 ALLOWED_NETS = tuple(ipaddress.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16'))
-STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js'}
+STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js','/assistant.css':'assistant.css','/assistant-core.js':'assistant-core.js','/assistant.js':'assistant.js','/icons/icon-192.png':'icons/icon-192.png'}
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
 GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
+MAX_MODEL = 12_000_000
+# Nhận bệnh và theo dõi sinh trưởng dùng chung camera: mỗi lúc chỉ mở một kết nối tới camera.
+CAMERA_LOCK = threading.Lock()
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -84,20 +88,38 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():return self.error(403,'Local origin required')
         u=urllib.parse.urlsplit(self.path)
         if self.command=='GET' and u.path in STATIC and not u.query:
-            p=ROOT/STATIC[u.path];ctype='text/html; charset=utf-8' if p.suffix=='.html' else 'text/css; charset=utf-8' if p.suffix=='.css' else 'application/javascript; charset=utf-8'
+            p=ROOT/STATIC[u.path];ctype='text/html; charset=utf-8' if p.suffix=='.html' else 'text/css; charset=utf-8' if p.suffix=='.css' else 'image/png' if p.suffix=='.png' else 'application/javascript; charset=utf-8'
             return self.respond(200,p.read_bytes(),ctype)
         if self.command=='GET' and u.path=='/camera/frame':
             try:
                 values=urllib.parse.parse_qs(u.query,strict_parsing=True)
                 if set(values)!={'ip'} or len(values['ip'])!=1:raise ValueError()
                 url=validate_ip(values['ip'][0]);req=urllib.request.Request(url,headers={'Accept':'image/jpeg,multipart/x-mixed-replace','Connection':'close'})
-                with OPENER.open(req,timeout=5) as stream:jpeg=get_jpeg(stream)
+                if not CAMERA_LOCK.acquire(timeout=6):raise TimeoutError()
+                try:
+                    with OPENER.open(req,timeout=5) as stream:jpeg=get_jpeg(stream)
+                finally:CAMERA_LOCK.release()
                 return self.respond(200,jpeg,'image/jpeg')
             except Exception:return self.error(502,'Cannot read local camera /stream. Check IP, Wi-Fi, and camera firmware.')
+        if self.command=='GET' and re.fullmatch(r'/models/[a-z0-9-]{3,40}/(model\.json|metadata\.json|weights\.bin)',u.path):
+            # Lấy mô hình từ website để luôn cùng phiên bản với máy chủ.
+            try:
+                with OPENER.open(urllib.request.Request(self.server.worker+u.path,headers={'Accept':'*/*'}),timeout=25) as res:
+                    raw=res.read(MAX_MODEL+1)
+                    if len(raw)>MAX_MODEL:return self.error(502,'Model too large')
+                    return self.respond(200,raw,'application/json; charset=utf-8' if u.path.endswith('.json') else 'application/octet-stream')
+            except Exception:return self.error(502,'Cannot load model from GreenSync website')
         growth=u.path=='/api/growth' or u.path.startswith('/api/growth/')
-        if growth or (u.path.startswith('/api/monitor/') and not u.query):
+        assistant=u.path=='/api/assistant'
+        if growth or assistant or (u.path.startswith('/api/monitor/') and not u.query):
             query='';limit=160_000
-            if growth:
+            if assistant:
+                name=''
+                if self.command=='GET':
+                    if not re.fullmatch(r'crop=(cai-xanh|bap-cai)&problem=[a-z-]{1,20}',u.query):return self.error(400,'Invalid query')
+                    query='?'+u.query
+                elif self.command!='POST' or u.query:return self.error(404,'Route not allowed')
+            elif growth:
                 name=u.path[len('/api/growth/'):];limit=1_000_000
                 if GROWTH_API.get(name)!=self.command:return self.error(404,'Route not allowed')
                 if name=='image':
@@ -141,7 +163,7 @@ def main():
     with ThreadingHTTPServer((HOST,PORT),Handler) as server:
         server.worker=worker
         print('GreenSync Camera Station:',ORIGIN,'->',worker,flush=True)
-        if not a.no_open:webbrowser.open(ORIGIN)
+        if not a.no_open:webbrowser.open(ORIGIN+'/sinh-truong')
         try:server.serve_forever()
         except KeyboardInterrupt:pass
 if __name__=='__main__':main()

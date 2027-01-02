@@ -38,7 +38,7 @@ function setup(){const m=new Map(),env={PUSH_PAIRING_CODE:PAIR,GROWTH:{get:async
 const conf={crop:'cai-xanh',plantedOn:'2026-12-01',roi:[0,0,1,1],cmWidth:40,sens:'normal',stageModel:null};
 const rec=(setup=0,o={})=>({crop:'cai-xanh',t:Date.now(),setup,coverage:8.3,areaCm2:100,spanCm:10,source:'camera',stage:null,image:'/9j/4AAQ',...o});
 test('máy chủ: xem công khai, ghi cần mã, lưu ảnh, xóa',async()=>{
-  const {m,call}=setup();let r=await call('?crop=cai-xanh');assert.equal(r.status,200);assert.deepEqual(r.body.records,[]);assert.match(r.body.config.stageModel,/QaF13FUWm/);
+  const {m,call}=setup();let r=await call('?crop=cai-xanh');assert.equal(r.status,200);assert.deepEqual(r.body.records,[]);assert.equal(r.body.config.stageModel,'/models/sinh-truong/');
   assert.equal((await call('/config',conf,'wrong-code-1234567890')).status,401);assert.equal((await call('/record',rec(),'wrong-code-1234567890')).status,401);
   r=await call('/config',conf);assert.equal(r.status,200);assert.equal(r.body.config.setup,0);
   r=await call('/record',rec());assert.equal(r.status,201);const id=r.body.record.id;
@@ -62,4 +62,25 @@ test('máy chủ: cải xanh và bắp cải có cài đặt và nhật ký riê
   assert.equal((await call('/delete',{crop:'bap-cai',id:a.records[0].id})).status,404);
   for(const crop of [undefined,'xa-lach','__proto__'])assert.equal((await call('/record',rec(0,{crop}))).status,400);
   assert.equal((await call('')).status,400);
+});
+test('máy chủ: lưu kết quả nhận bệnh kèm số đo, từ chối kết quả sai',async()=>{
+  const {call}=setup();const r=await call('/record',rec(0,{disease:{label:'Đốm lá',confidence:88.44}}));
+  assert.deepEqual(r.body.record.disease,{label:'Đốm lá',confidence:88.4});assert.equal((await call('/record',rec())).body.record.disease,null);
+  assert.equal((await call('/record',rec(0,{disease:{label:'',confidence:50}}))).status,400);
+});
+test('mô hình đặt trên website: link hợp lệ, đọc nhãn, chọn sẵn nhãn cảnh báo, thay mô hình giai đoạn cũ',async()=>{
+  const {modelURL,readMetadata,nextConfig,defaultModel,DEFAULT_MODEL}=await import('../src/model-schema.js');const {readFileSync}=await import('node:fs');
+  const core=(await import('../../site/monitor-core.js')).default;
+  for(const f of [modelURL,core.modelURL]){assert.equal(f('/models/benh-la'),'/models/benh-la/');for(const bad of ['/models/../x/','//evil.com/models/a/','/models/Benh/','/models/a b/'])assert.equal(f(bad),null);}
+  const body=readFileSync(new URL('../../site/models/benh-la/metadata.json',import.meta.url)),seen=[];
+  const fetcher=async u=>{seen.push(new URL(u).origin);return u.startsWith('https://preview')?new Response('<html>',{headers:{'Content-Type':'text/html'}}):new Response(body,{headers:{'Content-Type':'application/json'}});};
+  const meta=await readMetadata('/models/benh-la/',fetcher,'https://site.netlify.app,https://preview.netlify.app');assert.deepEqual(seen,['https://preview.netlify.app','https://site.netlify.app']);
+  assert.deepEqual(nextConfig({...defaultModel(),revision:3,version:3},meta).alerts,['Thối đen','Sương mai','Đốm lá','Sâu ăn lá','Ốc sên']);
+  await assert.rejects(readMetadata('/models/benh-la/',fetcher,''));
+  const {m,call}=setup();m.set('cai-xanh/config',{...conf,stageModel:DEFAULT_MODEL,setup:0});assert.equal((await call('?crop=cai-xanh')).body.config.stageModel,'/models/sinh-truong/');
+});
+test('mô hình bệnh trên Teachable Machine: nhãn không dấu vẫn hiện có dấu và bật sẵn cảnh báo',async()=>{
+  const {nextConfig,defaultModel,DISEASE_MODEL,modelURL}=await import('../src/model-schema.js');assert.equal(modelURL(DISEASE_MODEL),DISEASE_MODEL);
+  const meta={url:DISEASE_MODEL,labels:['Khoe manh','Thoi den','Suong mai','Dom la','Sau an la','Oc sen','Nen'],metadataTag:'0'.repeat(64)},c=nextConfig({...defaultModel(),revision:3,version:3},meta);
+  assert.deepEqual(c.alerts,['Thoi den','Suong mai','Dom la','Sau an la','Oc sen']);assert.deepEqual(c.viNames.map(x=>x.name),['Khỏe mạnh','Thối đen','Sương mai','Đốm lá','Sâu ăn lá','Ốc sên','Nền']);
 });
