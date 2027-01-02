@@ -79,3 +79,8 @@ test('mô hình đặt trên website: link hợp lệ, đọc nhãn, chọn sẵ
   await assert.rejects(readMetadata('/models/benh-la/',fetcher,''));
   const {m,call}=setup();m.set('cai-xanh/config',{...conf,stageModel:DEFAULT_MODEL,setup:0});assert.equal((await call('?crop=cai-xanh')).body.config.stageModel,'/models/sinh-truong/');
 });
+test('mô hình bệnh trên Teachable Machine: nhãn không dấu vẫn hiện có dấu và bật sẵn cảnh báo',async()=>{
+  const {nextConfig,defaultModel,DISEASE_MODEL,modelURL}=await import('../src/model-schema.js');assert.equal(modelURL(DISEASE_MODEL),DISEASE_MODEL);
+  const meta={url:DISEASE_MODEL,labels:['Khoe manh','Thoi den','Suong mai','Dom la','Sau an la','Oc sen','Nen'],metadataTag:'0'.repeat(64)},c=nextConfig({...defaultModel(),revision:3,version:3},meta);
+  assert.deepEqual(c.alerts,['Thoi den','Suong mai','Dom la','Sau an la','Oc sen']);assert.deepEqual(c.viNames.map(x=>x.name),['Khỏe mạnh','Thối đen','Sương mai','Đốm lá','Sâu ăn lá','Ốc sên','Nền']);
+});

@@ -21,9 +21,9 @@ Trang này dùng chính camera đang có để đo **diện tích lá nhìn từ
 Không để máy tính chạy cả ngày được thì chụp bằng điện thoại từ một giá cố định, mỗi ngày cùng giờ, rồi vào `greensync-thpthothiky.netlify.app/sinh-truong`, phần **Chụp và đo**, bấm **Chọn ảnh có sẵn**. Có thể gửi ảnh đã chụp những ngày trước và sửa lại ngày giờ.
 
 ## 3. Bật nhận diện bệnh
-1. Huấn luyện mô hình 7 lớp theo hướng dẫn trong thư mục `ai-benh-la`, rồi chép link Teachable Machine.
-2. Trong phần **Cài đặt**, dán link vào ô **Link mô hình**, bấm **Lưu mô hình**. Dòng "Chưa có mô hình" cạnh khung ảnh sẽ biến mất.
-3. Đánh dấu các nhãn cần báo (Thối đen, Sương mai, Đốm lá, Sâu ăn lá, Ốc sên), bấm **Lưu nhãn cảnh báo**. Bỏ qua bước này thì không có cảnh báo Telegram, Zalo hay email.
+1. Mở phần **Cài đặt**, mục mô hình nhận bệnh, bấm **Dùng mô hình có sẵn**. Mô hình đã xuất bản trên Teachable Machine (`https://teachablemachine.withgoogle.com/models/wBj9nmjLM/`), nhận 7 lớp: Khỏe mạnh, Thối đen, Sương mai, Đốm lá, Sâu ăn lá, Ốc sên, Nền. Nếu không tải được link này, dán `/models/benh-la/` vào ô **Link mô hình** để dùng bản dự phòng trên website.
+2. Nếu bạn tự huấn luyện trên Teachable Machine, dán link vào ô **Link mô hình** rồi bấm **Lưu mô hình**. Muốn camera OhStem tự nhận bệnh mà không cần trang web, dán cùng link Teachable Machine vào camera.
+3. Xem lại các nhãn cần báo (mô hình có sẵn đã chọn sẵn Thối đen, Sương mai, Đốm lá, Sâu ăn lá, Ốc sên), bấm **Lưu nhãn cảnh báo** nếu có sửa. Nhãn không được chọn thì không có cảnh báo Telegram, Zalo hay email.
 4. Bấm **Chạy nhận bệnh** ngay dưới khung ảnh. Khi nhận bệnh đang chạy, mỗi ảnh sinh trưởng được lưu sẽ ghi kèm kết quả bệnh của cây đó trong cột **Bệnh (AI)**.
 
 Lần sau mở trạm, chỉ cần nhập lại mã ghép nối, phần nhận bệnh tự chạy tiếp. Camera chụp từ trên xuống dễ bỏ sót bệnh ở mặt dưới lá, nên vẫn cần lật lá kiểm tra bằng mắt.
@@ -32,7 +32,13 @@ Lần sau mở trạm, chỉ cần nhập lại mã ghép nối, phần nhận b
 - **Diện tích lá**: phần lá camera nhìn thấy. Lá bị lá khác che thì không tính.
 - **Tốc độ lớn**: tốc độ tăng tương đối mỗi ngày, `ln(A2/A1) / số ngày × 100`. Cần ảnh của hai ngày cách nhau ít nhất 3 ngày.
 - **Đang lớn / lớn chậm / đang giảm**: tăng từ 3% trở lên / ở giữa / giảm từ 5% trở lên. Các mức này do Claude tạm đặt, nên chỉnh lại khi có số đo thật.
-- **Giai đoạn (AI, tham khảo)**: do mô hình Teachable Machine SINH_TRUONG_PROTO đoán. Mô hình này chưa đủ tin cậy: khi thử với 500 ảnh nền không có cây cải, nó gọi 261 ảnh là "Thu hoạch". Cần huấn luyện lại bằng ảnh chụp từ chính camera và thêm một lớp "Nền" (ảnh không có cây).
+- **Giai đoạn (AI, tham khảo)**: mô hình 5 lớp Nảy mầm, Cây con, Trưởng thành, Thu hoạch, Nền (trang hiện là "Không thấy cây"). Mô hình học từ ảnh iNaturalist và ảnh khay trống của nhóm.
+  - Kiểm tra chéo 5 phần trên 1.289 ảnh: đúng 81%. Nhận đúng từng lớp: Nảy mầm 49%, Cây con 86%, Trưởng thành 82%, Thu hoạch 81%, Nền 83%. Gần như mọi lần nhầm giai đoạn chỉ lệch một bậc.
+  - Nhóm bắp cải đúng 86%, nhóm cải xanh và cải bẹ đúng 73%. Cải xanh không cuốn bắp nên ranh giới Trưởng thành và Thu hoạch không rõ.
+  - Khi độ tin cậy dưới 70%, trang ghi **Chưa chắc**.
+  - Nhãn do AI Claude xem ảnh và gắn, chưa có người trồng rau kiểm tra. Mô hình chưa được đo trên cây thật trong nhà kính. Nên ghi cả hai điều này nếu dùng số liệu cho báo cáo.
+  - Cùng bộ ảnh này cũng có bản trên Teachable Machine: `https://teachablemachine.withgoogle.com/models/siZzKMxbZ/`. Trang dùng bản `/models/sinh-truong/` vì khi gặp khay trống lạ, bản này ít gọi nhầm thành cây hơn. Muốn đổi thì dán link kia vào ô **Link mô hình giai đoạn**.
+  - Code huấn luyện và bộ ảnh nằm trong thư mục dự án `sinh-truong`. Thêm ảnh chụp từ chính camera rồi chạy lại là cách tăng độ chính xác nhiều nhất.
 
 ### Lưu ý theo loại cây
 - **Cải xanh**: thường thu hoạch sau khoảng 30–40 ngày. Cây không cuốn bắp nên đo được từ cây con đến lúc thu hoạch.

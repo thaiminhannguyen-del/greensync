@@ -1,5 +1,7 @@
 import {validNames,carryNames} from './label-names.js';
 export const DEFAULT_MODEL='https://teachablemachine.withgoogle.com/models/QaF13FUWm/';
+// Mô hình nhận bệnh 7 lớp do nhóm GreenSync huấn luyện.
+export const DISEASE_MODEL='https://teachablemachine.withgoogle.com/models/wBj9nmjLM/';
 export const MAX_LABELS=100;
 // Nhận link Teachable Machine, hoặc mô hình đặt ngay trên website: /models/<tên>/.
 export function modelURL(raw){if(typeof raw!=='string'||raw.length>250)return null;const own=/^\/models\/([a-z0-9-]{3,40})(?:\/(?:model\.json|metadata\.json)?)?$/.exec(raw.trim());if(own)return `/models/${own[1]}/`;const m=/^https:\/\/teachablemachine\.withgoogle\.com\/models\/([A-Za-z0-9_-]{3,100})(?:\/(?:model\.json|metadata\.json)?)?$/.exec(raw.trim());return m?`https://teachablemachine.withgoogle.com/models/${m[1]}/`:null;}
@@ -29,4 +31,4 @@ export function validateScores(scores,labels){if(!validLabels(labels)||!scores||
 // Initial policy preserves known disease defaults only; arbitrary new labels require opt-in.
 const normalized=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[_-]/g,' ').trim().replace(/\s+/g,' ');
 const knownDisease=new Set(['leaf spot','dom la','benh dom la','black rot','thoi den','benh thoi den','downy mildew','suong mai','benh suong mai','sau an la','oc sen']);
-export function nextConfig(old,metadata){return {...metadata,viNames:carryNames(old,metadata),revision:old.revision+1,version:old.version+1,alerts:metadata.labels.filter(s=>metadata.url!==old.url&&metadata.url.startsWith('/models/')||old.revision===0&&metadata.url===DEFAULT_MODEL?knownDisease.has(normalized(s)):old.alerts.includes(s))};}
+export function nextConfig(old,metadata){return {...metadata,viNames:carryNames(old,metadata),revision:old.revision+1,version:old.version+1,alerts:metadata.labels.filter(s=>metadata.url!==old.url&&(metadata.url.startsWith('/models/')||metadata.url===DISEASE_MODEL)||old.revision===0&&metadata.url===DEFAULT_MODEL?knownDisease.has(normalized(s)):old.alerts.includes(s))};}

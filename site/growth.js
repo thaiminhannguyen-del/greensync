@@ -21,6 +21,7 @@ function openTab(name,focus){
 
 const vn=(v,d=1)=>v.toLocaleString('vi-VN',{maximumFractionDigits:d});
 const stageKey=l=>l.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[\s-]+/g,'_');
+const sureStage=s=>s.confidence>=70;// dưới mức này AI hay gọi nhầm khay trống là cây
 const stageName=s=>s?STAGES[stageKey(s.label)]||s.label:null;
 const diseaseText=d=>!d?'–':d.confidence>70?`${d.label} (${vn(d.confidence,0)}%)`:'Chưa rõ';
 // Mô hình mặc định chỉ đoán giai đoạn cây, không phải mô hình nhận bệnh.
@@ -140,13 +141,13 @@ function render(){
   text('tArea',last?(cm?vn(last.areaCm2,0)+' cm²':vn(last.coverage)+'%'):'–');text('tAreaNote',last?(cm?`Bề rộng ${vn(last.spanCm)} cm, ngày ${dateVN(last.day)}`:`của khung đo, ngày ${dateVN(last.day)}`):'');
   text('tRate',t.rgr!=null?`${t.rgr>0?'+':''}${vn(t.rgr)}%/ngày`:'–');text('tRateNote',t.change!=null?`${t.change>0?'+':''}${vn(t.change)}% so với ngày ${dateVN(t.from)}`:'');
   const today=G.dayOf(Date.now()),age=config.plantedOn?G.daysBetween(config.plantedOn,today):null;text('tAge',age!==null&&age>=0?age+' ngày':'–');text('tAgeNote',config.plantedOn?'trồng ngày '+dateVN(config.plantedOn):'chưa nhập ngày trồng');
-  const s=[...list].reverse().find(r=>r.stage)?.stage;text('tStage',stageName(s)||'–');text('tStageNote',s?`độ tin cậy ${vn(s.confidence,0)}%`:'');
+  const s=[...list].reverse().find(r=>r.stage)?.stage;text('tStage',s?sureStage(s)?stageName(s):'Chưa chắc':'–');text('tStageNote',s?sureStage(s)?`độ tin cậy ${vn(s.confidence,0)}%`:`AI đoán ${stageName(s)}, chỉ tin ${vn(s.confidence,0)}%`:'');
   text('chartTitle',cm?'Diện tích lá theo ngày (cm²)':'Lá phủ khung đo theo ngày (%)');chart(days,cm?'areaCm2':'coverage',cm?' cm²':'%');
   const all=[...new Set([...records.map(r=>r.setup),config.setup])].sort((a,b)=>a-b);$('seriesBox').hidden=all.length<2;
   $('series').replaceChildren(...all.map((n,i)=>new Option(String(i+1)+(n===config.setup?' (đang theo dõi)':''),n,false,n===series)));
   const own=crop,log=logs[own],body=$('log');body.replaceChildren();
   for(const r of [...list].reverse()){const tr=body.insertRow(),im=new Image();im.loading='lazy';im.alt='Ảnh '+timeVN(r.t);im.src=imageUrl(r);tr.insertCell().append(im);
-    for(const v of [timeVN(r.t),r.areaCm2!==null?vn(r.areaCm2,0)+' cm²':'–',vn(r.coverage)+'%',r.spanCm!==null?vn(r.spanCm)+' cm':'–',r.stage?`${stageName(r.stage)} (${vn(r.stage.confidence,0)}%)`:'–',diseaseText(r.disease)])tr.insertCell().textContent=v;
+    for(const v of [timeVN(r.t),r.areaCm2!==null?vn(r.areaCm2,0)+' cm²':'–',vn(r.coverage)+'%',r.spanCm!==null?vn(r.spanCm)+' cm':'–',r.stage?`${sureStage(r.stage)?'':'Chưa chắc: '}${stageName(r.stage)} (${vn(r.stage.confidence,0)}%)`:'–',diseaseText(r.disease)])tr.insertCell().textContent=v;
     ['','','Diện tích lá','Phủ khung đo','Bề rộng','Giai đoạn','Bệnh'].forEach((v,i)=>{if(v)tr.cells[i].dataset.label=v;if(i>1&&i<5)tr.cells[i].className='n';});if(isSick(r.disease))tr.cells[6].className='warn';
     const del=document.createElement('button');del.type='button';del.textContent='Xóa';del.setAttribute('aria-label','Xóa ảnh '+timeVN(r.t));let sure=false;
     del.addEventListener('click',async()=>{if(!sure){sure=true;del.textContent='Bấm lần nữa để xóa';setTimeout(()=>{sure=false;del.textContent='Xóa';},4000);return;}del.disabled=true;try{await api('delete',{crop:own,id:r.id});log.records.splice(log.records.indexOf(r),1);render();}catch(e){del.disabled=false;text('status','Chưa xóa được: '+e.message);}});tr.insertCell().append(del);}
@@ -218,7 +219,7 @@ new MutationObserver(caption).observe($('cameraPreview'),{attributes:true,attrib
 for(const k of TABS)$('tab-'+k).addEventListener('click',()=>openTab(k));
 document.querySelector('[role=tablist]').addEventListener('keydown',e=>{const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(!step)return;const i=(TABS.indexOf(document.activeElement.getAttribute('aria-controls'))+step+TABS.length)%TABS.length;openTab(TABS[i],'tab-'+TABS[i]);});
 for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{openTab(b.dataset.tab,b.dataset.focus||'tab-'+b.dataset.tab);});
-for(const b of document.querySelectorAll('.useModel'))b.addEventListener('click',()=>{const u=$('modelUrl');u.value='/models/benh-la/';u.dispatchEvent(new Event('input'));openTab('cai-dat','modelUrl');$('modelSave').click();});
+for(const b of document.querySelectorAll('.useModel'))b.addEventListener('click',()=>{const u=$('modelUrl');u.value='https://teachablemachine.withgoogle.com/models/wBj9nmjLM/';u.dispatchEvent(new Event('input'));openTab('cai-dat','modelUrl');$('modelSave').click();});
 if(TABS.includes(location.hash.slice(1)))openTab(location.hash.slice(1));
 $('theme').addEventListener('click',()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('gs-theme',t);});
 draft={...config,roi:[...config.roi]};
