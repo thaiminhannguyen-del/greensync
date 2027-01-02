@@ -3,7 +3,7 @@ export const BATCH_SIZE=8;
 export const validName=s=>typeof s==='string'&&s.length<=120&&s.trim().length>0&&!/[\x00-\x1f\x7f]/.test(s);
 const known=new Map(Object.entries({'healthy':'Khỏe mạnh','khỏe mạnh':'Khỏe mạnh','leaf spot':'Đốm lá','đốm lá':'Đốm lá','black rot':'Thối đen','thối đen':'Thối đen','downy mildew':'Sương mai','sương mai':'Sương mai','leaf wilt':'Héo lá','wilt':'Héo lá','héo lá':'Héo lá','powdery mildew':'Bệnh phấn trắng','bệnh phấn trắng':'Bệnh phấn trắng',
   // Camera OhStem cần tên lớp không dấu, trang web vẫn hiện tiếng Việt có dấu.
-  'khoe manh':'Khỏe mạnh','dom la':'Đốm lá','thoi den':'Thối đen','suong mai':'Sương mai','sau an la':'Sâu ăn lá','oc sen':'Ốc sên','nen':'Nền'}));
+  'khoe':'Khỏe mạnh','khoe manh':'Khỏe mạnh','dom la':'Đốm lá','thoi den':'Thối đen','suong mai':'Sương mai','sau an la':'Sâu ăn lá','oc sen':'Ốc sên','nen':'Nền'}));
 export const knownName=s=>known.get(s.trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' '));
 export function validNames(c){return c.viNames===undefined||Array.isArray(c.viNames)&&c.viNames.length===c.labels.length&&c.viNames.every(x=>x===null||x&&validName(x.name)&&['auto','manual','fallback'].includes(x.kind));}
 export const displayName=(c,label)=>{const i=c.labels.indexOf(label);return i>=0&&validName(c.viNames?.[i]?.name)?c.viNames[i].name:label;};

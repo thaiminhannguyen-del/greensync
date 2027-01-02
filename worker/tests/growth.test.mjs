@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import G from '../../site/growth-core.js';
 import {handleGrowth,MAX_IMAGE} from '../src/growth.js';
@@ -83,4 +84,11 @@ test('mô hình bệnh trên Teachable Machine: nhãn không dấu vẫn hiện 
   const {nextConfig,defaultModel,DISEASE_MODEL,modelURL}=await import('../src/model-schema.js');assert.equal(modelURL(DISEASE_MODEL),DISEASE_MODEL);
   const meta={url:DISEASE_MODEL,labels:['Khoe manh','Thoi den','Suong mai','Dom la','Sau an la','Oc sen','Nen'],metadataTag:'0'.repeat(64)},c=nextConfig({...defaultModel(),revision:3,version:3},meta);
   assert.deepEqual(c.alerts,['Thoi den','Suong mai','Dom la','Sau an la','Oc sen']);assert.deepEqual(c.viNames.map(x=>x.name),['Khỏe mạnh','Thối đen','Sương mai','Đốm lá','Sâu ăn lá','Ốc sên','Nền']);
+  assert.equal(nextConfig(defaultModel(),{...meta,labels:['khoe','nen']}).viNames[0].name,'Khỏe mạnh');
+});
+test('nhãn khỏe và nền, có dấu hay không dấu, không bị tính là bệnh',()=>{
+  const src=readFileSync(new URL('../../site/growth.js',import.meta.url),'utf8'),line=n=>src.match(new RegExp('^const '+n+'=.*$','m'))[0];
+  const isSick=new Function(line('stageKey')+'\n'+line('isSick')+'\nreturn isSick;')();
+  for(const l of ['khoe','Khoe manh','Khỏe mạnh','khỏe','nen','Nền'])assert.equal(isSick({label:l,confidence:95}),false,l);
+  for(const l of ['thoi den','Đốm lá','sau an la'])assert.equal(isSick({label:l,confidence:95}),true,l);
 });
