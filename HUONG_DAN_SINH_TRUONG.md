@@ -44,3 +44,13 @@ Lần sau mở trạm, chỉ cần nhập lại mã ghép nối, phần nhận b
 
 ## 5. Dùng cho báo cáo
 Bấm **Tải CSV** để lấy bảng số liệu. Để biết sai số, cắt giấy màu xanh lá có diện tích biết trước (ví dụ 10 × 10 cm), đặt dưới camera và so với số máy đo, lặp lại ít nhất 5 lần.
+
+## Trợ lý AI xử lý sâu bệnh
+
+Khi camera phát hiện thối đen, sương mai, đốm lá, sâu ăn lá hoặc ốc sên, phần **Kết quả** hiện cách xử lý.
+
+- **Cẩm nang** (bên trái) luôn hiện, không cần mã. Nội dung tóm tắt từ tài liệu khuyến nông, có ghi nguồn.
+- **Trợ lý AI** (bên phải) là mô hình ngôn ngữ Claude. AI đọc cẩm nang, số đo trung bình 12 giờ và tuổi cây rồi viết lời khuyên; có ô hỏi thêm. Cần mã ghép nối. Lời khuyên đã viết thì ai mở trang cũng xem được.
+- AI chạy qua Netlify AI Gateway nên không cần khóa riêng, nhưng trừ vào credit của gói Netlify. Mỗi ngày tối đa 30 lượt. Nếu trang báo "chưa bật", kiểm tra mục AI Features của team trên Netlify.
+- Đổi mô hình (không bắt buộc): thêm biến `ASSISTANT_MODEL` trên Netlify. Mô hình lớn hơn tốn nhiều credit hơn; hết credit thì cả website bị tạm dừng.
+- AI có thể sai. Trợ lý không tự bật bơm thuốc hay thiết bị nào.

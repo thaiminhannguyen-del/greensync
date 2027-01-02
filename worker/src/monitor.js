@@ -1,4 +1,5 @@
 import {HistoryStore,validHistoryUser,METRICS} from './history.js';
+import Guide from '../../site/assistant-core.js';
 import {BATCH_SIZE,validName,displayName,translateNames} from './label-names.js';
 /* One durable, serialized monitoring state per farm. Read/write routes require the existing pairing code. */
 import {defaultModel,validConfig,modelURL,readMetadata,nextConfig,validateScores} from './model-schema.js';
@@ -38,7 +39,7 @@ export function collectEvents(s,now,kind){
   };
   if(kind==='vision'){
     const v=s.vision;if(!v||v.confidence<=90)return out;
-    for(const k of s.model.alerts){const name=displayName(s.model,k);condition('ai:'+JSON.stringify(k),v.label===k,true,'Phát hiện '+name,`Camera AI nhận diện ${name} (${v.confidence.toFixed(1)}%). Hãy kiểm tra cây và mở điều khiển máy bơm thuốc nếu cần.`,{level:'warning',action:'relay1'});}
+    for(const k of s.model.alerts){const name=displayName(s.model,k),guide=Guide.GUIDE[Guide.find(k)];condition('ai:'+JSON.stringify(k),v.label===k,true,'Phát hiện '+name,`Camera AI nhận diện ${name} (${v.confidence.toFixed(1)}%). ${guide?`Nếu kiểm tra thấy đúng: ${guide.first}. Xem thêm cách xử lý ở trang Camera AI.`:'Hãy kiểm tra cây và mở điều khiển máy bơm thuốc nếu cần.'}`,{level:'warning',action:'relay1'});}
   }
   if(kind==='sensor'){
     const {sensors:a,thresholds:b}=s.sensor;

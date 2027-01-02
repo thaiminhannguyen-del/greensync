@@ -7,8 +7,8 @@
 <meta name="description" content="Một camera vừa nhận diện bệnh lá, vừa đo diện tích lá cải xanh và bắp cải mỗi ngày.">
 <link rel="icon" href="/favicon.ico"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="/growth.css">
-<script defer src="/ai-vision.js"></script><script defer src="/growth-core.js"></script><script defer src="/monitor-core.js"></script><script defer src="/growth.js"></script><script defer src="/monitor.js"></script>
+<link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/assistant.css">
+<script defer src="/ai-vision.js"></script><script defer src="/growth-core.js"></script><script defer src="/monitor-core.js"></script><script defer src="/assistant-core.js"></script><script defer src="/assistant.js"></script><script defer src="/growth.js"></script><script defer src="/monitor.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Tới nội dung chính</a>
@@ -57,6 +57,28 @@
       <li id="stepPlanted"><div><h3>Nhập ngày trồng</h3><p>Để tính tuổi cây và so sánh giữa các đợt.</p></div><button type="button" data-tab="chup" data-focus="planted">Nhập ngày</button></li>
       <li id="modelNotice"><div><h3>Nạp mô hình nhận bệnh</h3><p>Mô hình đang cài chỉ đoán giai đoạn cây. Huấn luyện mô hình 7 lớp rồi dán link vào phần cài đặt.</p></div><button type="button" data-tab="cai-dat" data-focus="modelUrl">Dán link</button></li>
     </ol>
+  </section>
+  <section id="assistant" aria-labelledby="asTitle">
+    <h2 id="asTitle">Cách xử lý sâu bệnh</h2>
+    <p id="asLead"></p>
+    <div class="pick" id="asPick" role="group" aria-label="Chọn sâu bệnh"></div>
+    <div id="asBody" hidden><div class="two">
+      <div>
+        <h3>So dấu hiệu trước</h3><p id="asLook"></p><p class="hint" id="asMix">Ba bệnh thối đen, sương mai và đốm lá dễ bị AI nhận nhầm với nhau. Nếu lá thật không giống mô tả, hãy xem mục khác.</p>
+        <h3>Làm ngay</h3><ol id="asNow"></ol>
+        <h3>Phòng lần sau</h3><ul id="asPrevent"></ul>
+        <p class="hint" id="asCause"></p><p class="hint" id="asChem"></p><p class="hint" id="asSources"></p>
+      </div>
+      <div class="side">
+        <h3>Trợ lý AI</h3><p class="hint">AI đọc cẩm nang bên cạnh cùng số đo nhiệt độ, độ ẩm và tuổi cây của bạn. AI có thể sai và không tự bật thiết bị nào.</p>
+        <p id="asOff" hidden>Trợ lý AI chưa bật trên máy chủ. Bạn vẫn dùng được cẩm nang xử lý.</p>
+        <div id="asAdvice" aria-live="polite"></div>
+        <button id="asAsk" class="primary" type="button">Nhờ AI tư vấn</button>
+        <div id="asChat" aria-live="polite"></div>
+        <form id="asForm"><label>Hỏi thêm <input id="asQuestion" maxlength="400" autocomplete="off" placeholder="Ví dụ: Có ăn được lá còn lại không?"></label><button id="asSend" type="submit">Gửi</button></form>
+        <p class="hint" id="asStatus" role="status"></p>
+      </div>
+    </div></div>
   </section>
   <section id="chartBox">
     <div class="head"><h2 id="chartTitle">Diện tích lá theo ngày</h2><label id="seriesBox" hidden>Đợt <select id="series"></select></label></div>
