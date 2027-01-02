@@ -6,7 +6,7 @@ import {auth,body,handleHistory} from './monitor.js';
 import Growth from '../../site/growth-core.js';
 import Guide from '../../site/assistant-core.js';
 // Haiku 5.5: gói Netlify miễn phí chỉ có 300 credit/tháng và hết credit thì cả website bị tạm dừng.
-export const DEFAULT_MODEL='claude-haiku-5-5',DAILY_LIMIT=30,FRESH=12*3600000,MAX_QUESTION=400,MAX_TURNS=6;
+export const DEFAULT_MODEL='claude-haiku-5-5',DAILY_LIMIT=30,AUTO_LIMIT=20,FRESH=12*3600000,RETRY=3600000,MAX_QUESTION=400,MAX_TURNS=6;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(error,status=400)=>json({ok:false,error},status);
 const ready=()=>!!process.env.ANTHROPIC_API_KEY;
@@ -44,6 +44,36 @@ async function ask(env,messages){
   if(res.stop_reason!=='end_turn'||!text)throw Object.assign(Error('stop '+res.stop_reason),{empty:true});
   return text;
 }
+// Lời khuyên cho một vấn đề. Dùng lại bản đã viết trong 12 giờ để camera báo lặp không tốn lượt.
+// auto: tự gọi khi phát hiện bệnh; mỗi vấn đề tối đa một lần mỗi giờ, và chừa 10 lượt mỗi ngày cho người trồng tự hỏi.
+const ERRORS={limit:['Trợ lý AI đã hết lượt hôm nay. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',429],off:['Trợ lý AI chưa bật trên máy chủ. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',503]};
+async function spend(st,auto){
+  const day=Growth.dayOf(Date.now()),u=await st.get('usage'),now=u?.day===day?{day,n:u.n,auto:u.auto||0}:{day,n:0,auto:0};
+  if(now.n>=DAILY_LIMIT||auto&&now.auto>=AUTO_LIMIT)return false;
+  now.n++;if(auto)now.auto++;await st.set('usage',now);return true;// đếm trước khi gọi, lượt lỗi cũng tính
+}
+const prompt=async(env,crop,problem,confidence)=>`<du_lieu>\n${JSON.stringify(await facts(env,crop,problem,confidence),null,1)}\n</du_lieu>`;
+async function advise(env,crop,problem,{confidence=null,fresh=false,auto=false}={}){
+  const st=env.ASSISTANT,slot=`advice/${crop}/${problem}`,mark=`tried/${crop}/${problem}`;
+  if(!fresh){const old=await st.get(slot);if(old&&Date.now()-old.t<FRESH)return {advice:old};}
+  if(!ready())return {error:ERRORS.off};
+  if(auto){const age=Date.now()-(await st.get(mark)||0);if(age<RETRY)return {advice:null,pending:age<30000};}
+  if(!await spend(st,auto))return {error:ERRORS.limit};
+  await st.set(mark,Date.now());
+  const text=await ask(env,[{role:'user',content:await prompt(env,crop,problem,confidence)+'\n\n'+(Guide.GUIDE[problem]?ADVICE:GROWTH_ADVICE)}]);
+  const advice={text,t:Date.now(),confidence};await st.set(slot,advice);return {advice};
+}
+// Cảnh báo bệnh gọi hàm này để gửi kèm cách xử lý. Lỗi hoặc hết lượt thì trả chuỗi rỗng, cảnh báo vẫn gửi bình thường.
+export async function alertAdvice(env,crop,label,confidence,wait=2000){
+  try{
+    const problem=Guide.find(label);if(!env.ASSISTANT||!Guide.GUIDE[problem])return '';
+    const own=typeof crop==='string'&&Object.hasOwn(Growth.CROPS,crop)?crop:'cai-xanh';
+    let r=await advise(env,own,problem,{confidence:Number.isFinite(confidence)?Math.round(confidence):null,auto:true});
+    // Trang web có thể vừa gọi AI cho cùng bệnh này; chờ bản đó thay vì gọi thêm lượt.
+    for(let i=0;i<12&&r.pending;i++){await new Promise(f=>setTimeout(f,wait));const a=await env.ASSISTANT.get(`advice/${own}/${problem}`);if(a&&Date.now()-a.t<FRESH)r={advice:a};}
+    return r.advice?r.advice.text.slice(0,1500):'';
+  }catch(e){console.warn('Alert advice failed:',e?.status||'',String(e?.message||e).slice(0,160));return '';}
+}
 const validTurns=v=>Array.isArray(v)&&v.length<=MAX_TURNS&&v.length%2===0&&v.every((m,i)=>m&&m.role===(i%2?'assistant':'user')&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=3000);
 export async function handleAssistant(req,env){
   const st=env.ASSISTANT;if(!st)return fail('Trợ lý chưa sẵn sàng.',503);
@@ -62,20 +92,15 @@ export async function handleAssistant(req,env){
     const confidence=typeof v.confidence==='number'&&v.confidence>=0&&v.confidence<=100?Math.round(v.confidence):null;
     if(question===null?!problem:typeof question!=='string'||!question.trim()||question.length>MAX_QUESTION)return fail(`Câu hỏi cần từ 1 đến ${MAX_QUESTION} ký tự.`);
     if(!validTurns(turns))return fail('Nội dung trò chuyện không hợp lệ.');
-    const slot=`advice/${crop}/${problem}`;
-    if(question===null&&v.fresh!==true){const old=await st.get(slot);if(old&&Date.now()-old.t<FRESH)return json({ok:true,advice:old});}
-    if(!ready())return fail('Trợ lý AI chưa bật trên máy chủ. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',503);
-    const day=Growth.dayOf(Date.now()),used=await st.get('usage'),n=used?.day===day?used.n:0;
-    if(n>=DAILY_LIMIT)return fail('Trợ lý AI đã hết lượt hôm nay. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',429);
-    await st.set('usage',{day,n:n+1});// đếm trước khi gọi, lượt lỗi cũng tính
-    const data=`<du_lieu>\n${JSON.stringify(await facts(env,crop,problem,confidence),null,1)}\n</du_lieu>`;
-    const first=question===null?(Guide.GUIDE[problem]?ADVICE:GROWTH_ADVICE):null,history=turns.map(m=>({role:m.role,content:m.text}));
-    const messages=first?[{role:'user',content:data+'\n\n'+first}]:[...history,{role:'user',content:`${data}\n\nCâu hỏi: ${question.trim()}`}];
-    let text;try{text=await ask(env,messages);}
+    try{
+      if(question===null){const r=await advise(env,crop,problem,{confidence,fresh:v.fresh===true,auto:v.auto===true});return r.error?fail(...r.error):json({ok:true,...r});}
+      if(!ready())return fail(...ERRORS.off);
+      if(!await spend(st,false))return fail(...ERRORS.limit);
+      const messages=[...turns.map(m=>({role:m.role,content:m.text})),{role:'user',content:`${await prompt(env,crop,problem,confidence)}\n\nCâu hỏi: ${question.trim()}`}];
+      return json({ok:true,answer:await ask(env,messages)});
+    }
     catch(e){console.warn('Assistant failed:',e?.status||'',String(e?.message||e).slice(0,160));
       const limited=e instanceof Anthropic.RateLimitError;
       return fail(limited?'Trợ lý AI đang bận. Thử lại sau một phút.':e instanceof Anthropic.AuthenticationError||e instanceof Anthropic.PermissionDeniedError?'Máy chủ chưa được phép dùng AI. Kiểm tra AI Features trên Netlify.':e?.empty?'Trợ lý chưa trả lời được câu này. Thử hỏi cách khác.':'Chưa gọi được trợ lý AI. Thử lại sau ít phút.',limited?429:502);}
-    if(question!==null)return json({ok:true,answer:text});
-    const advice={text,t:Date.now(),confidence};await st.set(slot,advice);return json({ok:true,advice});
   }catch(e){console.warn('Assistant unavailable:',String(e).slice(0,100));return fail('Trợ lý tạm thời chưa khả dụng.',503);}
 }

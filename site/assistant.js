@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const {GUIDE,GROW,ALL,STAGES,LEAF,CHEMICAL,find}=window.GSAssistant,$=id=>document.getElementById(id);
 const CROP={'cai-xanh':'cải xanh','bap-cai':'bắp cải'};
-let crop='cai-xanh',record=null,trend={state:'none'},stage=null,live=null,found=null,picked=null,state={ready:null,advice:null},turns=[],busy=false,loadId=0;
+let crop='cai-xanh',record=null,trend={state:'none'},stage=null,live=null,found=null,picked=null,state={ready:null,advice:null},turns=[],busy=false,loadId=0,timer=0,waiting=false;
 const GROWN=Object.fromEntries(Object.entries(GROW).map(([k,g])=>[g.state,k]));
 const asked=new Set();// mỗi vấn đề chỉ tự hỏi AI một lần mỗi lần mở trang
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -44,22 +44,33 @@ function renderAi(){
   $('asChat').replaceChildren(...turns.map(m=>{const b=el('div',undefined,m.role);b.append(m.role==='user'?el('p',m.text):prose(m.text));return b;}));
 }
 async function load(){
-  const k=current(),id=++loadId;state={ready:state.ready,advice:null};turns=[];status('');render();if(!k)return;
+  const k=current(),id=++loadId;clearTimeout(timer);state={ready:state.ready,advice:null};turns=[];status('');render();if(!k)return;
   try{const r=await api(`?crop=${crop}&problem=${k}`);if(id!==loadId)return;state={ready:r.ready,advice:r.advice};renderAi();}
   catch{if(id===loadId){state={ready:false,advice:null};renderAi();}return;}
   auto();
 }
-// Vừa phát hiện bệnh thì tự nhờ AI, nếu đã nhập mã ghép nối.
-function auto(){const k=current(),tag=crop+'/'+k;
-  if(!found||found.key!==k||!state.ready||busy||asked.has(tag)||key().length<12||state.advice&&Date.now()-state.advice.t<12*3600000)return;
-  asked.add(tag);advise(false);}
+const fresh=a=>!!a&&Date.now()-a.t<12*3600000;
+// Phát hiện bệnh thì AI tự viết cách xử lý, không cần bấm nút. Chờ 4 giây để bỏ qua nhận nhầm thoáng qua.
+// Máy không có mã ghép nối thì chờ bản do máy chủ viết lúc gửi cảnh báo.
+function auto(){clearTimeout(timer);if(found&&found.key===current()&&state.ready&&!fresh(state.advice))timer=setTimeout(write,live?4000:0);}
+async function write(){const k=current(),tag=crop+'/'+k;
+  if(!found||found.key!==k||!state.ready||fresh(state.advice))return;
+  if(busy){timer=setTimeout(write,2000);return;}
+  if(key().length>=12&&!asked.has(tag)){asked.add(tag);waiting=false;await advise(false,true);if(k!==current()||fresh(state.advice)||!waiting)return;}
+  if(live)wait(loadId,24);}
+// Bản AI viết xong hiện cho mọi người đang mở trang.
+function wait(id,left){
+  if(id!==loadId)return;if(!left){status('');return;}
+  status('Đang chờ cách xử lý từ trợ lý AI…');
+  timer=setTimeout(async()=>{try{const r=await api(`?crop=${crop}&problem=${current()}`);if(id!==loadId)return;if(fresh(r.advice)){state.advice=r.advice;status('');renderAi();return;}}catch{}wait(id,left-1);},5000);
+}
 async function run(note,job){
   if(key().length<12){status('Nhập mã ghép nối trong phần Cài đặt để dùng trợ lý AI.');document.getElementById('tab-cai-dat').click();$('key').focus();return;}
   const id=loadId;busy=true;status(note);renderAi();
   try{const done=await job();if(id===loadId){done();status('');}}catch(e){if(id===loadId)status(e.name==='TimeoutError'?'Trợ lý trả lời quá lâu. Thử lại sau ít phút.':e.message);}
   finally{busy=false;renderAi();}
 }
-const advise=fresh=>run('AI đang xem số đo nhà kính và viết lời khuyên…',async()=>{const k=current(),r=await api({crop,problem:k,confidence:found?.key===k?found.confidence??null:null,fresh});return()=>{state.advice=r.advice;};});
+const advise=(again,auto=false)=>run('AI đang xem số đo nhà kính và viết cách xử lý…',async()=>{const k=current(),r=await api({crop,problem:k,confidence:found?.key===k?found.confidence??null:null,fresh:again,auto});return()=>{waiting=!!r.pending;if(r.advice)state.advice=r.advice;};});
 const ask=question=>run('AI đang trả lời…',async()=>{const r=await api({crop,problem:current(),question,turns:turns.slice(-6)});return()=>{turns.push({role:'user',text:question},{role:'assistant',text:r.answer});$('asQuestion').value='';};});
 // Kết quả trực tiếp được ưu tiên; không có thì dùng ảnh mới nhất trong nhật ký.
 function update(newCrop=crop){

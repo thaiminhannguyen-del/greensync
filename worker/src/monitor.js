@@ -1,5 +1,6 @@
 import {HistoryStore,validHistoryUser,METRICS} from './history.js';
 import Guide from '../../site/assistant-core.js';
+import {alertAdvice} from './assistant.js';
 import {BATCH_SIZE,validName,displayName,translateNames} from './label-names.js';
 /* One durable, serialized monitoring state per farm. Read/write routes require the existing pairing code. */
 import {defaultModel,validConfig,modelURL,readMetadata,nextConfig,validateScores} from './model-schema.js';
@@ -166,11 +167,13 @@ export async function sendMail(job,env,fetcher=fetch){
   }catch{return 'failed';}
 }
 async function deliver(env,jobs,push){const results=[];for(const job of jobs){let p=0;let email='disabled';
+  // Thông báo đẩy gửi ngay; Telegram, Zalo và email chờ trợ lý AI viết cách xử lý (job.advice) rồi gửi một tin đầy đủ.
+  const full=async()=>{const text=await job.advice;return job.body+(text?'\n\nTrợ lý AI gợi ý (hãy so với lá thật trước khi làm):\n'+text:'');};
   // Run Telegram independently of slow email/push delivery; do not include recipient IDs in push payloads.
-  const tgTask=(async()=>{const tg=[];if(TELEGRAM_ENABLED&&job.telegram?.length){try{const current=await call(env,'telegram-targets',{});if(!current.ok)return job.telegram.map(()=> 'failed');const active=(await current.json()).chats;const targets=job.telegram.filter(chat=>active.includes(chat));for(let i=0;i<targets.length;i+=5)tg.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendTelegram(chat,`${job.title}\n${job.body}`,env))));}catch{tg.push('failed');}}return tg;})();
-  const zaloTask=(async()=>{if(!job.zalo?.length)return [];try{const current=await call(env,'zalo-targets',{});if(!current.ok)return job.zalo.map(()=>'failed');const active=(await current.json()).chats,targets=job.zalo.filter(chat=>active.includes(chat)),out=[];for(let i=0;i<targets.length;i+=5)out.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendZalo(chat,`${job.title}\n${job.body}`,env))));return out;}catch{return ['failed'];}})();
-  const pushTask=(async()=>{if(!['email:test','telegram:test','zalo:test'].includes(job.kind)&&!job.emailOnly&&env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT){try{const {emails:_,telegram:__,zalo:____,kind:___,...payload}=job;return (await push(payload,env)).sent||0;}catch{}}return 0;})();
-  const mailTask=(async()=>{const states=[];for(const recipient of job.emails||[])states.push(await sendMail({...job,email:recipient,id:crypto.randomUUID()},env));return states;})();
+  const tgTask=(async()=>{const tg=[];if(TELEGRAM_ENABLED&&job.telegram?.length){try{const body=await full();const current=await call(env,'telegram-targets',{});if(!current.ok)return job.telegram.map(()=> 'failed');const active=(await current.json()).chats;const targets=job.telegram.filter(chat=>active.includes(chat));for(let i=0;i<targets.length;i+=5)tg.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendTelegram(chat,`${job.title}\n${body}`,env))));}catch{tg.push('failed');}}return tg;})();
+  const zaloTask=(async()=>{if(!job.zalo?.length)return [];try{const body=await full();const current=await call(env,'zalo-targets',{});if(!current.ok)return job.zalo.map(()=>'failed');const active=(await current.json()).chats,targets=job.zalo.filter(chat=>active.includes(chat)),out=[];for(let i=0;i<targets.length;i+=5)out.push(...await Promise.all(targets.slice(i,i+5).map(chat=>sendZalo(chat,`${job.title}\n${body}`,env))));return out;}catch{return ['failed'];}})();
+  const pushTask=(async()=>{if(!['email:test','telegram:test','zalo:test'].includes(job.kind)&&!job.emailOnly&&env.SUBSCRIPTIONS&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT){try{const {emails:_,telegram:__,zalo:____,kind:___,advice:_____,...payload}=job;return (await push(payload,env)).sent||0;}catch{}}return 0;})();
+  const mailTask=(async()=>{const states=[];if(!job.emails?.length)return states;const body=await full();for(const recipient of job.emails||[])states.push(await sendMail({...job,body,email:recipient,id:crypto.randomUUID()},env));return states;})();
   const [tg,states,sentPush,zl]=await Promise.all([tgTask,mailTask,pushTask,zaloTask]);const zalo=zl.filter(x=>x==='accepted').length,zaloFailed=zl.length-zalo;p=sentPush;email=states.length?(states.every(x=>x==='accepted')?'accepted':states.find(x=>x!=='accepted')):'disabled';
   const telegram=tg.filter(x=>x==='accepted').length,telegramFailed=tg.length-telegram;results.push({kind:job.kind,email,push:p,emailsAccepted:states.filter(x=>x==='accepted').length,telegram,telegramFailed,telegramStatus:tg.length?(telegram===tg.length?'accepted':tg.find(x=>x!=='accepted')):'disabled',zalo,zaloFailed,zaloStatus:zl.length?(zl.find(x=>x!=='accepted')||'accepted'):'disabled'});await call(env,'delivery',{email,push:p,telegram,telegramFailed,zalo,zaloFailed});}return results;}
 // This is the sole public route that accepts a Telegram webhook; internal state routes remain private.
@@ -218,7 +221,8 @@ export async function handleMonitor(req,env,push,ctx){
   value.webEvents=[...(Array.isArray(value.webEvents)?value.webEvents:[]),...jobs.map(j=>({id:j.id,kind:j.kind,title:j.title,body:j.body,level:j.level||'info',t:j.t,action:j.action||null}))].slice(-100);
   if(p==='test'||p==='telegram-test'||p==='zalo-test'){value.delivery=await deliver(env,jobs.filter(j=>!j.webOnly),push);return json(value);}
   const outbound=jobs.filter(j=>!j.webOnly);
-  if(outbound.length){const job=deliver(env,outbound,push);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
+  for(const j of outbound)if(j.kind.startsWith('ai:')){const label=JSON.parse(j.kind.slice(3));j.advice=alertAdvice(env,data.crop,label,data.scores?.[label]);}
+  if(outbound.length){const job=Promise.all([deliver(env,outbound,push),...outbound.map(j=>j.advice)]);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}
   return json(value);
 }
 export async function monitorTick(env,push){if(!stub(env))return;const res=await call(env,'tick',{});if(res.ok)await deliver(env,((await res.json()).jobs||[]).filter(j=>!j.webOnly),push);}

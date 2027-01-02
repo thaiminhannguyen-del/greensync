@@ -59,6 +59,8 @@ Khi không có sâu bệnh, trang tư vấn theo sự phát triển của cây: 
 
 - **Cẩm nang** (bên trái) luôn hiện, không cần mã. Nội dung tóm tắt từ tài liệu khuyến nông, có ghi nguồn.
 - **Trợ lý AI** (bên phải) là mô hình ngôn ngữ Claude. AI đọc cẩm nang, số đo trung bình 12 giờ và tuổi cây rồi viết lời khuyên; có ô hỏi thêm. Cần mã ghép nối. Lời khuyên đã viết thì ai mở trang cũng xem được.
+- **Tự động:** khi camera phát hiện bệnh, AI tự viết cách xử lý, không cần bấm nút. Bản này hiện trên trang và được gửi kèm tin Telegram, Zalo, email. Thông báo đẩy vẫn gửi ngay, không chờ AI.
+- **Tiết kiệm lượt:** cùng một bệnh trên cùng loại cây thì dùng lại bản đã viết trong 12 giờ. AI lỗi thì một giờ sau mới tự thử lại. Phần tự động dùng tối đa 20 trong 30 lượt mỗi ngày, còn lại để người trồng tự hỏi.
 - AI chạy qua Netlify AI Gateway nên không cần khóa riêng, nhưng trừ vào credit của gói Netlify. Mỗi ngày tối đa 30 lượt. Nếu trang báo "chưa bật", kiểm tra mục AI Features của team trên Netlify.
 - Đổi mô hình (không bắt buộc): thêm biến `ASSISTANT_MODEL` trên Netlify. Mô hình lớn hơn tốn nhiều credit hơn; hết credit thì cả website bị tạm dừng.
 - AI có thể sai. Trợ lý không tự bật bơm thuốc hay thiết bị nào.

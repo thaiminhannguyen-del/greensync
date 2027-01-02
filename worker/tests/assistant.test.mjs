@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';
 import Guide from '../../site/assistant-core.js';
-import {handleAssistant,DAILY_LIMIT,DEFAULT_MODEL} from '../src/assistant.js';
+import {handleAssistant,alertAdvice,DAILY_LIMIT,AUTO_LIMIT,DEFAULT_MODEL} from '../src/assistant.js';
+import {GreenSyncMonitor,handleMonitor} from '../src/monitor.js';
 const PAIR='assistant-pair-123456';let server,seen,reply;
 test.before(async()=>{server=http.createServer(async(q,s)=>{let b='';for await(const c of q)b+=c;seen.push(JSON.parse(b));s.writeHead(reply.status||200,{'Content-Type':'application/json'});s.end(JSON.stringify(reply.body));});await new Promise(r=>server.listen(0,'127.0.0.1',r));});
 test.after(()=>{server.close();delete process.env.ANTHROPIC_API_KEY;delete process.env.ANTHROPIC_BASE_URL;});
@@ -44,4 +45,31 @@ test('tư vấn sinh trưởng: gửi tốc độ lớn, giai đoạn đủ tin 
     assert.equal((await call({crop:'bap-cai',problem:'lon-cham'})).status,200);const q=seen[0].messages[0].content;
     assert.match(q,/toc_do_lon_phan_tram_moi_ngay": 0\.2/);assert.match(q,/"dien_tich_la_cm2": 101/);assert.match(q,/sự phát triển của cây/);assert.equal(q.includes('giai_doan_AI_doan'),has);assert.doesNotMatch(q,/"thuoc"/);assert.doesNotMatch(q,/tuoi_cay_ngay/);}
   const {call}=setup();await call({crop:'cai-xanh',problem:'thoi-den'});assert.match(seen.at(-1).messages[0].content,/Phương án 2, bệnh đã lan/);
+});
+test('tự động: dùng lại bản đã viết, lỗi thì nghỉ một giờ, chừa lượt cho người trồng',async()=>{
+  const {call,m}=setup(),auto={...one,auto:true};
+  reply={status:500,body:{type:'error',error:{type:'api_error',message:'x'}}};assert.equal((await call(auto)).status,502);
+  reply=said('ok');const r=await call(auto);assert.deepEqual([r.status,r.advice,r.pending],[200,null,true]);assert.equal(seen.length,1);
+  m.set('tried/cai-xanh/suong-mai',Date.now()-1800000);assert.equal((await call(auto)).pending,false);
+  m.set('tried/cai-xanh/suong-mai',Date.now()-3700000);assert.equal((await call(auto)).advice.text,'ok');for(let i=0;i<5;i++)await call(auto);assert.equal(seen.length,2);
+  m.get('usage').auto=AUTO_LIMIT;assert.equal((await call({...auto,problem:'dom-la'})).status,429);assert.equal((await call({...one,problem:'dom-la'})).status,200);
+});
+test('cảnh báo: kèm cách xử lý của AI, chờ bản đang viết, AI lỗi thì trả rỗng',async()=>{
+  const m=new Map(),env={ASSISTANT:{get:async k=>structuredClone(m.get(k)??null),set:async(k,v)=>{m.set(k,structuredClone(v));}},GROWTH:{get:async()=>null}};
+  assert.equal(await alertAdvice(env,'bap-cai','Thoi den',95.2),'- Cắt lá bệnh');assert.equal(m.get('advice/bap-cai/thoi-den').confidence,95);
+  await alertAdvice(env,'bap-cai','Thoi den',95);assert.equal(seen.length,1);assert.equal(await alertAdvice(env,'lua','Khoe manh',95),'');assert.equal(await alertAdvice({},'bap-cai','Thoi den',95),'');
+  m.set('tried/cai-xanh/dom-la',Date.now());setTimeout(()=>m.set('advice/cai-xanh/dom-la',{text:'từ trang web',t:Date.now()}),15);assert.equal(await alertAdvice(env,'lua','Dom la',95,10),'từ trang web');assert.equal(seen.length,1);
+  reply={status:500,body:{type:'error',error:{type:'api_error',message:'x'}}};assert.equal(await alertAdvice(env,'cai-xanh','Oc sen',95),'');
+});
+test('camera báo bệnh: tin Zalo kèm cách xử lý, thông báo đẩy gửi ngay, báo lặp không gọi AI thêm',async()=>{
+  const st=new Map(),as=new Map(),labels=['Khoe manh','Thoi den'],model={url:'https://teachablemachine.withgoogle.com/models/TEST/',labels,alerts:['Thoi den'],viNames:[null,null],revision:1,version:1,metadataTag:'a'.repeat(64)};
+  const env={PUSH_PAIRING_CODE:PAIR,ZALO_BOT_TOKEN:'1234567890123456789:'+'A'.repeat(40),SUBSCRIPTIONS:{},VAPID_PUBLIC_KEY:'a',VAPID_PRIVATE_KEY:'b',VAPID_SUBJECT:'c',GROWTH:{get:async()=>null},ASSISTANT:{get:async k=>as.get(k)??null,set:async(k,v)=>{as.set(k,v);}}};
+  const obj=new GreenSyncMonitor({storage:{get:async k=>structuredClone(st.get(k)),put:async(k,v)=>{st.set(k,structuredClone(v));}}},env);env.MONITOR_STATE={idFromName:x=>x,get:()=>obj};
+  st.set('monitor',{recipients:{},vision:null,sensor:null,episodes:{},lastAttempts:{},day:'',daily:0,mailDaily:0,weatherSeen:[],candidate:null,model,zalo:{links:{['a'.repeat(32)]:'6ede9afa66b88fe6d6a9'},pending:{},paused:{},seen:[],lastTest:{},day:'',daily:0,replies:0}});
+  const real=globalThis.fetch,now=Date.now,sent=[],pushed=[];let t=now();Date.now=()=>t;
+  globalThis.fetch=async(u,o)=>{if(!String(u).includes('zaloplatforms'))return real(u,o);sent.push(JSON.parse(o.body));return new Response('{"ok":true,"result":{}}');};
+  const see=async()=>{const jobs=[];const r=await handleMonitor(new Request('https://x/api/monitor/vision',{method:'POST',headers:{Authorization:'Bearer '+PAIR,'X-GS-Client':'a'.repeat(32)},body:JSON.stringify({source:'model',modelRevision:1,metadataTag:model.metadataTag,scores:{'Khoe manh':4,'Thoi den':96},observedAt:t,crop:'bap-cai'})}),env,async p=>{pushed.push(p);return {sent:1};},{waitUntil:p=>jobs.push(p)});assert.equal(r.status,200);await Promise.all(jobs);t+=10000;};
+  try{await see();await see();assert.equal(sent.length,1,JSON.stringify(st.get('monitor').zalo));assert.match(sent[0].text,/Trợ lý AI gợi ý[^]*- Cắt lá bệnh/);assert.equal(pushed.length,1);assert.equal('advice' in pushed[0],false);assert.ok(as.has('advice/bap-cai/thoi-den'));
+    for(let i=0;i<200;i++)await see();assert.ok(sent.length>=2);assert.equal(seen.length,1);
+  }finally{globalThis.fetch=real;Date.now=now;}
 });
