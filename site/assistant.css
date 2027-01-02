@@ -7,3 +7,6 @@
 #asChat .user{justify-self:end;background:var(--tint);border-radius:12px 12px 2px 12px;padding:10px 14px;max-width:85%;overflow-wrap:anywhere}
 #asForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}#asAsk{justify-self:start}
 @media(max-width:860px){#asBody .side{border-top:1px solid var(--line);padding-top:24px}}
+.picks{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center}.picks>span{font-weight:600;font-size:15px}
+.plans{margin:0;display:grid;gap:12px;max-width:62ch}#assistant .plans :is(dt,dd){display:block;text-align:left;color:inherit;font-size:16px;margin:0}#assistant .plans dt{font-weight:700}#assistant .plans dd{margin-top:-10px}#asStages{display:grid;gap:12px}#asChem:empty{display:none}
+@media(max-width:560px){.picks{grid-template-columns:minmax(0,1fr)}}

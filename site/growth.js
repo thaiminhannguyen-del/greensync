@@ -152,6 +152,8 @@ function render(){
     const del=document.createElement('button');del.type='button';del.textContent='Xóa';del.setAttribute('aria-label','Xóa ảnh '+timeVN(r.t));let sure=false;
     del.addEventListener('click',async()=>{if(!sure){sure=true;del.textContent='Bấm lần nữa để xóa';setTimeout(()=>{sure=false;del.textContent='Xóa';},4000);return;}del.disabled=true;try{await api('delete',{crop:own,id:r.id});log.records.splice(log.records.indexOf(r),1);render();}catch(e){del.disabled=false;text('status','Chưa xóa được: '+e.message);}});tr.insertCell().append(del);}
   if(!list.length){const c=body.insertRow().insertCell();c.colSpan=8;c.textContent='Chưa có ảnh.';}
+  const seen=list.at(-1)||records.at(-1);
+  window.dispatchEvent(new CustomEvent('greensync:record',{detail:{crop,record:!stageOnly()&&seen?.disease?seen:null,trend:series===config.setup?t:{state:'wait'},stage:s&&sureStage(s)?stageKey(s.label):null}}));
   $('play').disabled=list.length<2;$('csv').disabled=!list.length;
 }
 const isSick=d=>!!d&&d.confidence>70&&!/^(khỏe mạnh|nền)$/i.test(d.label.normalize('NFC'));
@@ -160,7 +162,6 @@ function renderEye(r){
   const im=$('lastShot');im.hidden=!r;if(r){const u=imageUrl(r);if(im.getAttribute('src')!==u)im.src=u;im.alt='Ảnh '+timeVN(r.t);}
   $('aiVisionPanel').classList.toggle('stage-only',stageOnly());const d=!stageOnly()&&r?.disease;
   text('sickText',stageOnly()?'Chưa có mô hình':d?diseaseText(d):'Chưa có kết quả');$('sickText').className=isSick(d)?'warn':'';text('sickNote',d?'từ ảnh '+timeVN(r.t):'');caption();
-  window.dispatchEvent(new CustomEvent('greensync:record',{detail:{crop,record:d?r:null}}));
 }
 function caption(){const im=$('lastShot');text('eyeCaption',!$('cameraPreview').hidden?'Ảnh trực tiếp từ camera':!im.hidden?im.alt+' trong nhật ký':'Ảnh mới nhất sẽ hiện ở đây.');}
 const svg=(n,a,txt)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;};

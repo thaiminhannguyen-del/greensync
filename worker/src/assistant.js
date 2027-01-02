@@ -10,9 +10,9 @@ export const DEFAULT_MODEL='claude-haiku-5-5',DAILY_LIMIT=30,FRESH=12*3600000,MA
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const fail=(error,status=400)=>json({ok:false,error},status);
 const ready=()=>!!process.env.ANTHROPIC_API_KEY;
-export const SYSTEM=`Bạn là trợ lý chăm cây của GreenSync, một nhà kính mô hình (60 × 50 × 60 cm) do học sinh lớp 9 ở Cà Mau trồng cải xanh và bắp cải. Nhà kính có quạt, đèn, bơm nước, mái đóng mở và bơm thuốc chỉ bật bằng tay.
+export const SYSTEM=`Bạn là trợ lý chăm cây của GreenSync, một nhà kính mô hình (60 × 50 × 60 cm) ở Cà Mau trồng cải xanh và bắp cải. Người đọc là nông dân trồng rau và học sinh. Nhà kính có quạt, đèn, bơm nước, mái đóng mở và bơm thuốc chỉ bật bằng tay.
 
-Viết tiếng Việt, xưng "mình", gọi "bạn". Dùng câu ngắn, dễ hiểu với học sinh. Chỉ viết chữ thường, không dùng Markdown. Khi liệt kê việc, mỗi việc một dòng, bắt đầu bằng "- ".
+Viết tiếng Việt, xưng "mình", gọi "bạn". Dùng câu ngắn, từ ngữ quen thuộc với nhà nông. Chỉ viết chữ thường, không dùng Markdown. Khi liệt kê việc, mỗi việc một dòng, bắt đầu bằng "- ".
 
 Cẩm nang và số đo nằm trong thẻ <du_lieu>. Dựa vào đó để trả lời. Số nào không có thì nói là chưa có, đừng tự đặt ra số đo.
 
@@ -21,16 +21,20 @@ Cẩm nang và số đo nằm trong thẻ <du_lieu>. Dựa vào đó để trả
 - Không nêu tên hoặc liều thuốc hóa học. Nếu cần thuốc, khuyên hỏi cán bộ khuyến nông và để người lớn pha, phun theo nhãn.
 - Bạn không điều khiển được thiết bị. Nói "hãy bật quạt", đừng nói là đã bật.
 - Chỉ trả lời về chăm cây, sâu bệnh và nhà kính GreenSync. Câu hỏi ngoài chủ đề thì từ chối trong một câu.`;
-const ADVICE='Camera vừa phát hiện vấn đề nêu trong dữ liệu. Hãy viết lời khuyên tối đa 130 từ: một câu nhận định có dùng số đo nhà kính nếu có, rồi 3 đến 4 việc nên làm hôm nay theo thứ tự ưu tiên, rồi một câu nói khi nào cần kiểm tra lại.';
+const ADVICE='Camera vừa phát hiện vấn đề nêu trong dữ liệu. Hãy viết tối đa 170 từ: một câu nhận định có dùng số đo nhà kính nếu có; rồi dòng "Phương án 1, bệnh còn nhẹ:" và 2 đến 3 việc; rồi dòng "Phương án 2, bệnh đã lan:" và 2 đến 3 việc; rồi một câu nói khi nào kiểm tra lại.';
+const GROWTH_ADVICE='Người trồng muốn tư vấn theo sự phát triển của cây, theo tình trạng nêu trong dữ liệu. Hãy viết tối đa 170 từ: một câu nhận định dựa trên tốc độ lớn, tuổi cây và số đo nhà kính nếu có; rồi dòng "Phương án 1:" là cách nên thử trước với 2 đến 3 việc; rồi dòng "Phương án 2:" là cách làm nếu sau vài ngày chưa cải thiện, hoặc cách thu hoạch nếu cây đang tốt; rồi một câu nói khi nào đo lại. Nếu giai đoạn cây chưa rõ thì nói người trồng tự nhìn cây để xác định.';
 // Số đo thật của nhà kính để lời khuyên không chung chung; thiếu phần nào thì bỏ phần đó.
 async function facts(env,crop,key,confidence){
-  const g=key?Guide.GUIDE[key]:null,out={cay:Growth.CROPS[crop]};
-  if(g)Object.assign(out,{van_de:g.name,do_tin_cay_phan_tram:confidence,cam_nang:{nguyen_nhan:g.cause,dau_hieu:g.look,lam_ngay:g.now,phong_ngua:g.prevent,thuoc:Guide.CHEMICAL}});
-  else out.cam_nang=Object.values(Guide.GUIDE).map(x=>({van_de:x.name,dau_hieu:x.look,lam_ngay:x.now,phong_ngua:x.prevent}));
+  const g=key?Guide.ALL[key]:null,out={cay:Growth.CROPS[crop]};
+  if(g)Object.assign(out,{van_de:g.name,do_tin_cay_phan_tram:confidence,cam_nang:{nguyen_nhan:g.cause,dau_hieu:g.look,lam_ngay:g.now,phuong_an:g.plans.map(([khi,lam])=>({khi,lam})),phong_ngua:g.prevent,...(Guide.GUIDE[key]?{thuoc:Guide.CHEMICAL}:{})}});
+  else out.cam_nang=Object.values(Guide.ALL).map(x=>({van_de:x.name,dau_hieu:x.look,lam_ngay:x.now,phong_ngua:x.prevent}));
+  out.viec_theo_giai_doan=Object.fromEntries(Object.values(Guide.STAGES).map(s=>[s.name,s.care[crop]]));
   try{const s=await(await handleHistory(new Request('https://x/api/history/summary?username=greensync&hours=12'),env)).json(),r=v=>v===null?null:Math.round(v*10)/10;
     if(s.samples)out.trung_binh_12_gio={nhiet_do_C:r(s.averages.temperature),do_am_khong_khi_phan_tram:r(s.averages.humidity),do_am_dat_phan_tram:r(s.averages.soilOne),anh_sang_lux:r(s.averages.lightLux)};}catch{}
-  try{const c=await env.GROWTH.get(crop+'/config'),rows=(await env.GROWTH.get(crop+'/records')||[]).filter(x=>x.setup===(c?.setup??0)),t=Growth.trend(Growth.daily(rows));
-    if(c?.plantedOn)out.tuoi_cay_ngay=Growth.daysBetween(c.plantedOn,Growth.dayOf(Date.now()));if(t.rgr!=null)out.toc_do_lon_phan_tram_moi_ngay=t.rgr;}catch{}
+  try{const c=await env.GROWTH.get(crop+'/config'),rows=(await env.GROWTH.get(crop+'/records')||[]).filter(x=>x.setup===(c?.setup??0)),days=Growth.daily(rows),t=Growth.trend(days),last=days.at(-1);
+    if(c?.plantedOn)out.tuoi_cay_ngay=Growth.daysBetween(c.plantedOn,Growth.dayOf(Date.now()));if(t.rgr!=null)Object.assign(out,{toc_do_lon_phan_tram_moi_ngay:t.rgr,thay_doi_dien_tich_la_phan_tram:t.change,so_ngay_so_sanh:t.days});
+    if(last){out.ngay_do_gan_nhat=last.day;if(last.areaCm2!==null)out.dien_tich_la_cm2=last.areaCm2;}
+    const s=rows.findLast(x=>x.stage)?.stage,k=s&&Guide.stageKey(s.label);if(s?.confidence>=70&&Guide.STAGES[k])out.giai_doan_AI_doan={ten:Guide.STAGES[k].name,luu_y:'AI đoán giai đoạn hay sai, chỉ tham khảo'};}catch{}
   return out;
 }
 async function ask(env,messages){
@@ -43,7 +47,7 @@ async function ask(env,messages){
 const validTurns=v=>Array.isArray(v)&&v.length<=MAX_TURNS&&v.length%2===0&&v.every((m,i)=>m&&m.role===(i%2?'assistant':'user')&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=3000);
 export async function handleAssistant(req,env){
   const st=env.ASSISTANT;if(!st)return fail('Trợ lý chưa sẵn sàng.',503);
-  const isCrop=c=>typeof c==='string'&&Object.hasOwn(Growth.CROPS,c),isKey=k=>typeof k==='string'&&Object.hasOwn(Guide.GUIDE,k);
+  const isCrop=c=>typeof c==='string'&&Object.hasOwn(Growth.CROPS,c),isKey=k=>typeof k==='string'&&Object.hasOwn(Guide.ALL,k);
   try{
     if(req.method==='GET'){
       const u=new URL(req.url),crop=u.searchParams.get('crop'),key=u.searchParams.get('problem');
@@ -65,7 +69,7 @@ export async function handleAssistant(req,env){
     if(n>=DAILY_LIMIT)return fail('Trợ lý AI đã hết lượt hôm nay. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',429);
     await st.set('usage',{day,n:n+1});// đếm trước khi gọi, lượt lỗi cũng tính
     const data=`<du_lieu>\n${JSON.stringify(await facts(env,crop,problem,confidence),null,1)}\n</du_lieu>`;
-    const first=question===null?ADVICE:null,history=turns.map(m=>({role:m.role,content:m.text}));
+    const first=question===null?(Guide.GUIDE[problem]?ADVICE:GROWTH_ADVICE):null,history=turns.map(m=>({role:m.role,content:m.text}));
     const messages=first?[{role:'user',content:data+'\n\n'+first}]:[...history,{role:'user',content:`${data}\n\nCâu hỏi: ${question.trim()}`}];
     let text;try{text=await ask(env,messages);}
     catch(e){console.warn('Assistant failed:',e?.status||'',String(e?.message||e).slice(0,160));

@@ -1,8 +1,9 @@
-/* GreenSync · trợ lý xử lý bệnh trên trang Camera AI. Cẩm nang luôn hiện; phần AI cần mạng và mã ghép nối. Không điều khiển relay. */
+/* GreenSync · trợ lý chữa bệnh và chăm cây trên trang Camera AI. Cẩm nang luôn hiện; phần AI cần mạng và mã ghép nối. Không điều khiển relay. */
 (()=>{'use strict';
-const {GUIDE,LEAF,CHEMICAL,find}=window.GSAssistant,$=id=>document.getElementById(id);
+const {GUIDE,GROW,ALL,STAGES,LEAF,CHEMICAL,find}=window.GSAssistant,$=id=>document.getElementById(id);
 const CROP={'cai-xanh':'cải xanh','bap-cai':'bắp cải'};
-let crop='cai-xanh',record=null,live=null,found=null,picked=null,state={ready:null,advice:null},turns=[],busy=false,loadId=0;
+let crop='cai-xanh',record=null,trend={state:'none'},stage=null,live=null,found=null,picked=null,state={ready:null,advice:null},turns=[],busy=false,loadId=0;
+const GROWN=Object.fromEntries(Object.entries(GROW).map(([k,g])=>[g.state,k]));
 const asked=new Set();// mỗi vấn đề chỉ tự hỏi AI một lần mỗi lần mở trang
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const key=()=>$('key').value.trim(),when=t=>new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -21,15 +22,17 @@ function prose(text){
 }
 const status=text=>{$('asStatus').textContent=text;};
 function render(){
-  const k=current(),g=GUIDE[k];
-  $('asTitle').textContent=g?'Cách xử lý '+g.name.toLowerCase():'Cách xử lý sâu bệnh';
-  const d=found;$('asLead').textContent=d?`Camera phát hiện ${GUIDE[d.key].name.toLowerCase()} trên ${CROP[crop]}, độ tin cậy ${Math.round(d.confidence)}%${d.t?', ảnh '+when(d.t):''}.`:'Camera chưa phát hiện sâu bệnh. Bạn có thể chọn một mục để xem trước cách xử lý.';
-  $('asLead').classList.toggle('warn',!!d);
-  for(const b of $('asPick').children){b.setAttribute('aria-pressed',b.value===k);b.classList.toggle('hit',b.value===d?.key);}
+  const k=current(),g=ALL[k],grow=!!GROW[k];
+  $('asTitle').textContent=g?grow?g.name+': nên làm gì':'Cách xử lý '+g.name.toLowerCase():'Tư vấn chăm cây';
+  const d=found;$('asLead').textContent=d?.grow?`Diện tích lá ${CROP[crop]} ${trend.change>0?'tăng':'giảm'} ${Math.abs(trend.change).toLocaleString('vi-VN')}% sau ${trend.days} ngày.`:d?`Camera phát hiện ${GUIDE[d.key].name.toLowerCase()} trên ${CROP[crop]}, độ tin cậy ${Math.round(d.confidence)}%${d.t?', ảnh '+when(d.t):''}.`:'Chưa phát hiện sâu bệnh và chưa đủ ảnh để biết cây lớn nhanh hay chậm. Bạn có thể chọn một mục để xem trước.';
+  $('asLead').classList.toggle('warn',!!d&&d.key!=='lon-deu');
+  for(const b of document.querySelectorAll('#assistant .pick button')){b.setAttribute('aria-pressed',b.value===k);b.classList.toggle('hit',b.value===d?.key);}
   $('asBody').hidden=!g;if(!g)return;
   $('asCause').textContent=g.cause;$('asLook').textContent=g.look;$('asMix').hidden=!LEAF.includes(k);
   const fill=(id,rows)=>$(id).replaceChildren(...rows.map(t=>el('li',t)));fill('asNow',g.now);fill('asPrevent',g.prevent);
-  $('asChem').textContent=CHEMICAL;
+  $('asPlans').replaceChildren(...g.plans.flatMap(([when,what])=>[el('dt',when),el('dd',what)]));
+  $('asStages').hidden=!grow;if(grow)$('asStageList').replaceChildren(...Object.entries(STAGES).flatMap(([id,s])=>[el('dt',s.name+(id===stage?' (camera đoán)':'')),el('dd',s.care[crop])]));
+  $('asChem').textContent=grow?'':CHEMICAL;
   $('asSources').replaceChildren('Nguồn: ',...g.sources.flatMap(([name,url],i)=>{const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener';return i?['; ',a]:[a];}));
   renderAi();
 }
@@ -56,19 +59,19 @@ async function run(note,job){
   try{const done=await job();if(id===loadId){done();status('');}}catch(e){if(id===loadId)status(e.name==='TimeoutError'?'Trợ lý trả lời quá lâu. Thử lại sau ít phút.':e.message);}
   finally{busy=false;renderAi();}
 }
-const advise=fresh=>run('AI đang xem số đo nhà kính và viết lời khuyên…',async()=>{const k=current(),r=await api({crop,problem:k,confidence:found?.key===k?found.confidence:null,fresh});return()=>{state.advice=r.advice;};});
+const advise=fresh=>run('AI đang xem số đo nhà kính và viết lời khuyên…',async()=>{const k=current(),r=await api({crop,problem:k,confidence:found?.key===k?found.confidence??null:null,fresh});return()=>{state.advice=r.advice;};});
 const ask=question=>run('AI đang trả lời…',async()=>{const r=await api({crop,problem:current(),question,turns:turns.slice(-6)});return()=>{turns.push({role:'user',text:question},{role:'assistant',text:r.answer});$('asQuestion').value='';};});
 // Kết quả trực tiếp được ưu tiên; không có thì dùng ảnh mới nhất trong nhật ký.
 function update(newCrop=crop){
-  const r=record?.disease,k=r&&r.confidence>70?find(r.label):null,next=live||(k?{key:k,confidence:r.confidence,t:record.t}:null);
+  const r=record?.disease,k=r&&r.confidence>70?find(r.label):null,next=live||(k?{key:k,confidence:r.confidence,t:record.t}:GROWN[trend.state]?{key:GROWN[trend.state],grow:true}:null);
   const same=newCrop===crop&&next?.key===found?.key;if(newCrop!==crop||next&&!same)picked=null;
   crop=newCrop;found=next;if(same&&loadId)render();else load();
 }
-$('asPick').append(...Object.entries(GUIDE).map(([k,g])=>{const b=el('button',g.name);b.type='button';b.value=k;b.addEventListener('click',()=>{picked=k;load();});return b;}));
+for(const [box,set] of [['asPick',GUIDE],['asPickGrow',GROW]])$(box).append(...Object.entries(set).map(([k,g])=>{const b=el('button',g.name);b.type='button';b.value=k;b.addEventListener('click',()=>{picked=k;load();});return b;}));
 $('asAsk').addEventListener('click',()=>advise(!!state.advice));
 $('asForm').addEventListener('submit',e=>{e.preventDefault();const q=$('asQuestion').value.trim();if(q&&!busy)ask(q);});
 $('key').addEventListener('change',auto);
-window.addEventListener('greensync:record',e=>{record=e.detail.record;update(e.detail.crop);});
+window.addEventListener('greensync:record',e=>{record=e.detail.record;trend=e.detail.trend;stage=e.detail.stage;update(e.detail.crop);});
 const panel=$('aiVisionPanel'),readLive=()=>{
   const on=['disease','identified'].includes(panel.dataset.status),k=on?find($('aiVisionState').textContent):null,c=Number.parseFloat($('aiVisionConfidence').textContent.replace(',','.'));
   const next=k?{key:k,confidence:Number.isFinite(c)?c:0}:null;if(next?.key===live?.key&&Math.round(next?.confidence)===Math.round(live?.confidence))return;live=next;update();};

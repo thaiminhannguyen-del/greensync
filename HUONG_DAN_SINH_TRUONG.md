@@ -51,9 +51,11 @@ Lần sau mở trạm, chỉ cần nhập lại mã ghép nối, phần nhận b
 ## 5. Dùng cho báo cáo
 Bấm **Tải CSV** để lấy bảng số liệu. Để biết sai số, cắt giấy màu xanh lá có diện tích biết trước (ví dụ 10 × 10 cm), đặt dưới camera và so với số máy đo, lặp lại ít nhất 5 lần.
 
-## Trợ lý AI xử lý sâu bệnh
+## Trợ lý AI chữa bệnh và chăm cây
 
 Khi camera phát hiện thối đen, sương mai, đốm lá, sâu ăn lá hoặc ốc sên, phần **Kết quả** hiện cách xử lý.
+
+Khi không có sâu bệnh, trang tư vấn theo sự phát triển của cây: **lớn chậm**, **lá bị giảm** hoặc **lớn đều**, dựa vào diện tích lá của hai ngày cách nhau ít nhất 3 ngày. Mỗi mục có hai phương án để chọn theo mức nặng nhẹ và việc cần làm ở từng giai đoạn. Giai đoạn do camera đoán chỉ để tham khảo.
 
 - **Cẩm nang** (bên trái) luôn hiện, không cần mã. Nội dung tóm tắt từ tài liệu khuyến nông, có ghi nguồn.
 - **Trợ lý AI** (bên phải) là mô hình ngôn ngữ Claude. AI đọc cẩm nang, số đo trung bình 12 giờ và tuổi cây rồi viết lời khuyên; có ô hỏi thêm. Cần mã ghép nối. Lời khuyên đã viết thì ai mở trang cũng xem được.
