@@ -159,6 +159,7 @@ function renderEye(r){
   const im=$('lastShot');im.hidden=!r;if(r){const u=imageUrl(r);if(im.getAttribute('src')!==u)im.src=u;im.alt='Ảnh '+timeVN(r.t);}
   $('aiVisionPanel').classList.toggle('stage-only',stageOnly());const d=!stageOnly()&&r?.disease;
   text('sickText',stageOnly()?'Chưa có mô hình':d?diseaseText(d):'Chưa có kết quả');$('sickText').className=isSick(d)?'warn':'';text('sickNote',d?'từ ảnh '+timeVN(r.t):'');caption();
+  window.dispatchEvent(new CustomEvent('greensync:record',{detail:{crop,record:d?r:null}}));
 }
 function caption(){const im=$('lastShot');text('eyeCaption',!$('cameraPreview').hidden?'Ảnh trực tiếp từ camera':!im.hidden?im.alt+' trong nhật ký':'Ảnh mới nhất sẽ hiện ở đây.');}
 const svg=(n,a,txt)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e;};

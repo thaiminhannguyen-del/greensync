@@ -19,7 +19,7 @@ PORT = 8765
 HOST = '127.0.0.1'
 ORIGIN = f'http://{HOST}:{PORT}'
 ALLOWED_NETS = tuple(ipaddress.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16'))
-STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js','/icons/icon-192.png':'icons/icon-192.png'}
+STATIC = {'/':'camera-station.html','/camera-station.html':'camera-station.html','/styles.css':'styles.css','/v2.css':'v2.css','/monitor.css':'monitor.css','/ai-vision.js':'ai-vision.js','/monitor-core.js':'monitor-core.js','/monitor.js':'monitor.js','/sinh-truong':'sinh-truong.html','/sinh-truong.html':'sinh-truong.html','/growth.css':'growth.css','/growth-core.js':'growth-core.js','/growth.js':'growth.js','/assistant.css':'assistant.css','/assistant-core.js':'assistant-core.js','/assistant.js':'assistant.js','/icons/icon-192.png':'icons/icon-192.png'}
 API = {'status':'GET','settings':'POST','vision':'POST','sensor':'POST','test':'POST','model':'POST','model-alerts':'POST','model-translate':'POST','model-names':'POST'}
 GROWTH_API = {'':'GET','image':'GET','config':'POST','record':'POST','delete':'POST'}
 MAX_BODY = 100000
@@ -110,9 +110,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(200,raw,'application/json; charset=utf-8' if u.path.endswith('.json') else 'application/octet-stream')
             except Exception:return self.error(502,'Cannot load model from GreenSync website')
         growth=u.path=='/api/growth' or u.path.startswith('/api/growth/')
-        if growth or (u.path.startswith('/api/monitor/') and not u.query):
+        assistant=u.path=='/api/assistant'
+        if growth or assistant or (u.path.startswith('/api/monitor/') and not u.query):
             query='';limit=160_000
-            if growth:
+            if assistant:
+                name=''
+                if self.command=='GET':
+                    if not re.fullmatch(r'crop=(cai-xanh|bap-cai)&problem=[a-z-]{1,20}',u.query):return self.error(400,'Invalid query')
+                    query='?'+u.query
+                elif self.command!='POST' or u.query:return self.error(404,'Route not allowed')
+            elif growth:
                 name=u.path[len('/api/growth/'):];limit=1_000_000
                 if GROWTH_API.get(name)!=self.command:return self.error(404,'Route not allowed')
                 if name=='image':

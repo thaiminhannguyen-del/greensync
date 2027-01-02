@@ -1,0 +1,77 @@
+// Trợ lý AI xử lý bệnh: Claude viết lời khuyên từ cẩm nang, số đo cảm biến và nhật ký sinh trưởng.
+// Trên Netlify, AI Gateway tự cấp ANTHROPIC_API_KEY và ANTHROPIC_BASE_URL nên không cần khóa riêng.
+// Đọc là công khai; gọi AI cần mã ghép nối. Không điều khiển relay.
+import Anthropic from '@anthropic-ai/sdk';
+import {auth,body,handleHistory} from './monitor.js';
+import Growth from '../../site/growth-core.js';
+import Guide from '../../site/assistant-core.js';
+// Haiku 5.5: gói Netlify miễn phí chỉ có 300 credit/tháng và hết credit thì cả website bị tạm dừng.
+export const DEFAULT_MODEL='claude-haiku-5-5',DAILY_LIMIT=30,FRESH=12*3600000,MAX_QUESTION=400,MAX_TURNS=6;
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const fail=(error,status=400)=>json({ok:false,error},status);
+const ready=()=>!!process.env.ANTHROPIC_API_KEY;
+export const SYSTEM=`Bạn là trợ lý chăm cây của GreenSync, một nhà kính mô hình (60 × 50 × 60 cm) do học sinh lớp 9 ở Cà Mau trồng cải xanh và bắp cải. Nhà kính có quạt, đèn, bơm nước, mái đóng mở và bơm thuốc chỉ bật bằng tay.
+
+Viết tiếng Việt, xưng "mình", gọi "bạn". Dùng câu ngắn, dễ hiểu với học sinh. Chỉ viết chữ thường, không dùng Markdown. Khi liệt kê việc, mỗi việc một dòng, bắt đầu bằng "- ".
+
+Cẩm nang và số đo nằm trong thẻ <du_lieu>. Dựa vào đó để trả lời. Số nào không có thì nói là chưa có, đừng tự đặt ra số đo.
+
+- Camera có thể nhận nhầm, nhất là giữa thối đen, sương mai và đốm lá. Hãy nhắc so dấu hiệu trên lá thật trước khi làm việc khó đảo ngược như nhổ cây.
+- Ưu tiên cách thủ công, vệ sinh, thông gió, cách tưới và chế phẩm sinh học.
+- Không nêu tên hoặc liều thuốc hóa học. Nếu cần thuốc, khuyên hỏi cán bộ khuyến nông và để người lớn pha, phun theo nhãn.
+- Bạn không điều khiển được thiết bị. Nói "hãy bật quạt", đừng nói là đã bật.
+- Chỉ trả lời về chăm cây, sâu bệnh và nhà kính GreenSync. Câu hỏi ngoài chủ đề thì từ chối trong một câu.`;
+const ADVICE='Camera vừa phát hiện vấn đề nêu trong dữ liệu. Hãy viết lời khuyên tối đa 130 từ: một câu nhận định có dùng số đo nhà kính nếu có, rồi 3 đến 4 việc nên làm hôm nay theo thứ tự ưu tiên, rồi một câu nói khi nào cần kiểm tra lại.';
+// Số đo thật của nhà kính để lời khuyên không chung chung; thiếu phần nào thì bỏ phần đó.
+async function facts(env,crop,key,confidence){
+  const g=key?Guide.GUIDE[key]:null,out={cay:Growth.CROPS[crop]};
+  if(g)Object.assign(out,{van_de:g.name,do_tin_cay_phan_tram:confidence,cam_nang:{nguyen_nhan:g.cause,dau_hieu:g.look,lam_ngay:g.now,phong_ngua:g.prevent,thuoc:Guide.CHEMICAL}});
+  else out.cam_nang=Object.values(Guide.GUIDE).map(x=>({van_de:x.name,dau_hieu:x.look,lam_ngay:x.now,phong_ngua:x.prevent}));
+  try{const s=await(await handleHistory(new Request('https://x/api/history/summary?username=greensync&hours=12'),env)).json(),r=v=>v===null?null:Math.round(v*10)/10;
+    if(s.samples)out.trung_binh_12_gio={nhiet_do_C:r(s.averages.temperature),do_am_khong_khi_phan_tram:r(s.averages.humidity),do_am_dat_phan_tram:r(s.averages.soilOne),anh_sang_lux:r(s.averages.lightLux)};}catch{}
+  try{const c=await env.GROWTH.get(crop+'/config'),rows=(await env.GROWTH.get(crop+'/records')||[]).filter(x=>x.setup===(c?.setup??0)),t=Growth.trend(Growth.daily(rows));
+    if(c?.plantedOn)out.tuoi_cay_ngay=Growth.daysBetween(c.plantedOn,Growth.dayOf(Date.now()));if(t.rgr!=null)out.toc_do_lon_phan_tram_moi_ngay=t.rgr;}catch{}
+  return out;
+}
+async function ask(env,messages){
+  const client=new Anthropic({timeout:22000,maxRetries:0});
+  const res=await client.messages.create({model:env.ASSISTANT_MODEL||DEFAULT_MODEL,max_tokens:3000,output_config:{effort:'low'},system:SYSTEM,messages});
+  const text=res.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+  if(res.stop_reason!=='end_turn'||!text)throw Object.assign(Error('stop '+res.stop_reason),{empty:true});
+  return text;
+}
+const validTurns=v=>Array.isArray(v)&&v.length<=MAX_TURNS&&v.length%2===0&&v.every((m,i)=>m&&m.role===(i%2?'assistant':'user')&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=3000);
+export async function handleAssistant(req,env){
+  const st=env.ASSISTANT;if(!st)return fail('Trợ lý chưa sẵn sàng.',503);
+  const isCrop=c=>typeof c==='string'&&Object.hasOwn(Growth.CROPS,c),isKey=k=>typeof k==='string'&&Object.hasOwn(Guide.GUIDE,k);
+  try{
+    if(req.method==='GET'){
+      const u=new URL(req.url),crop=u.searchParams.get('crop'),key=u.searchParams.get('problem');
+      if(!isCrop(crop)||!isKey(key))return fail('Chưa chọn cây hoặc vấn đề hợp lệ.');
+      return json({ok:true,ready:ready(),advice:await st.get(`advice/${crop}/${key}`)||null});
+    }
+    if(req.method!=='POST')return fail('Phương thức không hỗ trợ.',405);
+    if(!auth(req,env))return fail('Mã ghép nối không hợp lệ.',401);
+    let v;try{v=await body(req,30000);}catch{return fail('Dữ liệu không hợp lệ hoặc quá lớn.');}
+    const {crop,problem=null,question=null,turns=[]}=v;
+    if(!isCrop(crop)||!(problem===null||isKey(problem)))return fail('Chưa chọn cây hoặc vấn đề hợp lệ.');
+    const confidence=typeof v.confidence==='number'&&v.confidence>=0&&v.confidence<=100?Math.round(v.confidence):null;
+    if(question===null?!problem:typeof question!=='string'||!question.trim()||question.length>MAX_QUESTION)return fail(`Câu hỏi cần từ 1 đến ${MAX_QUESTION} ký tự.`);
+    if(!validTurns(turns))return fail('Nội dung trò chuyện không hợp lệ.');
+    const slot=`advice/${crop}/${problem}`;
+    if(question===null&&v.fresh!==true){const old=await st.get(slot);if(old&&Date.now()-old.t<FRESH)return json({ok:true,advice:old});}
+    if(!ready())return fail('Trợ lý AI chưa bật trên máy chủ. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',503);
+    const day=Growth.dayOf(Date.now()),used=await st.get('usage'),n=used?.day===day?used.n:0;
+    if(n>=DAILY_LIMIT)return fail('Trợ lý AI đã hết lượt hôm nay. Bạn vẫn dùng được cẩm nang xử lý bên cạnh.',429);
+    await st.set('usage',{day,n:n+1});// đếm trước khi gọi, lượt lỗi cũng tính
+    const data=`<du_lieu>\n${JSON.stringify(await facts(env,crop,problem,confidence),null,1)}\n</du_lieu>`;
+    const first=question===null?ADVICE:null,history=turns.map(m=>({role:m.role,content:m.text}));
+    const messages=first?[{role:'user',content:data+'\n\n'+first}]:[...history,{role:'user',content:`${data}\n\nCâu hỏi: ${question.trim()}`}];
+    let text;try{text=await ask(env,messages);}
+    catch(e){console.warn('Assistant failed:',e?.status||'',String(e?.message||e).slice(0,160));
+      const limited=e instanceof Anthropic.RateLimitError;
+      return fail(limited?'Trợ lý AI đang bận. Thử lại sau một phút.':e instanceof Anthropic.AuthenticationError||e instanceof Anthropic.PermissionDeniedError?'Máy chủ chưa được phép dùng AI. Kiểm tra AI Features trên Netlify.':e?.empty?'Trợ lý chưa trả lời được câu này. Thử hỏi cách khác.':'Chưa gọi được trợ lý AI. Thử lại sau ít phút.',limited?429:502);}
+    if(question!==null)return json({ok:true,answer:text});
+    const advice={text,t:Date.now(),confidence};await st.set(slot,advice);return json({ok:true,advice});
+  }catch(e){console.warn('Assistant unavailable:',String(e).slice(0,100));return fail('Trợ lý tạm thời chưa khả dụng.',503);}
+}

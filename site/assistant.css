@@ -1,0 +1,9 @@
+/* GreenSync · trợ lý xử lý bệnh trên trang Camera AI. Dùng biến màu của growth.css. */
+.pick{display:flex;flex-wrap:wrap;gap:8px}.pick button{border-radius:999px}.pick button[aria-pressed=true]{background:var(--g);color:var(--on)}.pick .hit:not([aria-pressed=true]){outline:2px solid var(--bad)}
+#asLead{max-width:62ch}#asBody h3{margin-top:6px}#asBody .two>div{display:grid;gap:12px;align-content:start;min-width:0}
+#asBody :is(ol,ul){margin:0;padding-left:22px;display:grid;gap:8px;max-width:62ch}#asBody p{max-width:62ch}#asNow li::marker{font-weight:700;color:var(--link)}
+#assistant a{color:var(--link)}
+#asAdvice,#asChat,#asChat .assistant{display:grid;gap:10px}#asAdvice:empty,#asChat:empty,#asStatus:empty{display:none}
+#asChat .user{justify-self:end;background:var(--tint);border-radius:12px 12px 2px 12px;padding:10px 14px;max-width:85%;overflow-wrap:anywhere}
+#asForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}#asAsk{justify-self:start}
+@media(max-width:860px){#asBody .side{border-top:1px solid var(--line);padding-top:24px}}
