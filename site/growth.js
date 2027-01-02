@@ -156,7 +156,7 @@ function render(){
   window.dispatchEvent(new CustomEvent('greensync:record',{detail:{crop,record:!stageOnly()&&seen?.disease?seen:null,trend:series===config.setup?t:{state:'wait'},stage:s&&sureStage(s)?stageKey(s.label):null}}));
   $('play').disabled=list.length<2;$('csv').disabled=!list.length;
 }
-const isSick=d=>!!d&&d.confidence>70&&!/^(khỏe mạnh|nền)$/i.test(d.label.normalize('NFC'));
+const isSick=d=>!!d&&d.confidence>70&&!/^(cay_|la_)?(khoe(_manh)?|nen|healthy)$/.test(stageKey(d.label));// nhận cả nhãn không dấu như "khoe"
 // Khung nhìn lớn: ảnh trực tiếp nếu trạm đang chạy, không thì ảnh mới nhất trong nhật ký.
 function renderEye(r){
   const im=$('lastShot');im.hidden=!r;if(r){const u=imageUrl(r);if(im.getAttribute('src')!==u)im.src=u;im.alt='Ảnh '+timeVN(r.t);}
