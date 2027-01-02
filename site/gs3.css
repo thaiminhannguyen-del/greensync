@@ -303,3 +303,5 @@ body.gs3::after{width:40vw;height:40vw;right:-10vw;bottom:-8vh;background:radial
 .gs3 .v2-section-label h3::before{content:"";width:12px;height:12px;border-radius:4px 12px;background:var(--g);transform:rotate(-20deg)}
 .gs3 .automation-toggle input[type=checkbox],.gs3 #doorSyncToggle{accent-color:var(--g);width:22px;height:22px;cursor:pointer}
 .gs3 .automation-toggle{border-radius:14px}
+
+.gs3 .gs-board2 .metric-grid{margin-top:16px}

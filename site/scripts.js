@@ -732,6 +732,11 @@
     const message = payload.toString().trim();
     const channel = incomingRoutes.get(String(topic));
     if(channel === 'presence') {handleSmartFarmPresence(message);return;}
+    if(channel === 'board2') {
+      // Independent read-only board: never marks the main controller as online.
+      if(window.GreenSyncBoard2?.receive(message)?.water === false) addAlertThrottled('board2-water','Bồn nước','Nước trong bồn đã xuống dưới vạch, cần châm thêm.','warning','fa-droplet',30*60_000);
+      return;
+    }
     // Only the explicit full firmware snapshot is authoritative. Ignore broker
     // loopback, bare legacy values, and unrelated status from older firmware.
     if(channel !== 'irrigationStatus' || !gsBoot || !gsLastProof || Date.now()-gsLastProof >= 15000) return;

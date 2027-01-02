@@ -25,6 +25,7 @@
 <script defer="" src="monitor-core.js"></script>
 <script defer="" src="monitor.js"></script>
 <link rel="stylesheet" href="monitor.css"/>
+<script defer="" src="board2.js"></script>
 <script defer="" src="scripts.js"></script>
 <script defer="" src="pwa.js"></script>
 <script defer="" src="push-config.js"></script><script defer="" src="v2-ui.js"></script><script defer="" src="weather-panel.js"></script><link rel="stylesheet" href="history.css"/><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"/><script defer src="history.js"></script><link rel="stylesheet" href="gs3.css"/><script defer src="gs3.js"></script><link rel="stylesheet" href="gs-dark.css"/><script defer src="gs-prefs.js"></script>
@@ -140,6 +141,31 @@
 </div>
 </div>
 </details>
+<section class="gs-board2" id="board2Panel" aria-label="Đất và bồn nước" hidden>
+<div class="gs-section-title"><h3>Đất và bồn nước · mạch 2</h3></div>
+<div class="metric-grid">
+<article class="metric-card" data-metric="ph">
+<div class="metric-card__icon"><i class="fa-solid fa-flask" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>pH đất</p><h2><b id="board2-ph">--</b></h2>
+<strong id="board2-ph-status">Mất tín hiệu mạch 2</strong></div></article>
+<article class="metric-card" data-metric="ec">
+<div class="metric-card__icon"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Độ dẫn điện đất (EC)</p><h2><b id="board2-ec">--</b><span> µS/cm</span></h2>
+<strong id="board2-ec-status">Mất tín hiệu mạch 2</strong></div></article>
+<article class="metric-card" data-metric="temperature">
+<div class="metric-card__icon"><i class="fa-solid fa-temperature-half" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Nhiệt độ đất</p><h2><b id="board2-temperature">--</b><span> °C</span></h2>
+<strong id="board2-temperature-status">Mất tín hiệu mạch 2</strong></div></article>
+<article class="metric-card" data-metric="soil">
+<div class="metric-card__icon"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Độ ẩm đất (đầu dò 4 trong 1)</p><h2><b id="board2-moisture">--</b><span> %</span></h2>
+<strong id="board2-moisture-status">Mất tín hiệu mạch 2</strong></div></article>
+<article class="metric-card" data-metric="humidity">
+<div class="metric-card__icon"><i class="fa-solid fa-droplet" aria-hidden="true"></i></div>
+<div class="metric-card__body"><p>Bồn nước</p><h2><b id="board2-water">--</b></h2>
+<strong id="board2-water-status">Mất tín hiệu mạch 2</strong></div></article>
+</div>
+</section>
 <div class="gs-split">
 <div class="gs-split__main">
 <div class="gs-section-title"><h3>Thời tiết ngoài trời</h3></div>
